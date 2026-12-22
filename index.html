@@ -1,0 +1,2640 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>우리 반 자리 배치 매니저</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            title: ['"HakgyoansimDunggeunmiso"', '"Noto Sans KR"', 'sans-serif'],
+            sans: ['"Noto Sans KR"', 'sans-serif']
+          },
+          colors: {
+            cream: '#FAF6F0',
+            ink: '#3D2E27',
+            inkSoft: '#7A655C',
+            chalk: '#2D5A43',
+            chalkLight: '#E8F4EE',
+            boy: '#3B82F6',
+            boyBg: '#EFF6FF',
+            boyBorder: '#93C5FD',
+            girl: '#EC4899',
+            girlBg: '#FDF2F8',
+            girlBorder: '#F9A8D4',
+            wood: '#E6CCB2',
+            woodDark: '#B08968'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    @font-face {
+      font-family: 'HakgyoansimDunggeunmiso';
+      src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-5@1.0/HakgyoansimDunggeunmisoTTF-R.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'HakgyoansimDunggeunmiso';
+      src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-5@1.0/HakgyoansimDunggeunmisoTTF-B.woff2') format('woff2');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #FAF6F0;
+      background-image: radial-gradient(rgba(176, 137, 104, 0.14) 1.5px, transparent 1.5px);
+      background-size: 24px 24px;
+      color: #3D2E27;
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+
+    .font-title {
+      font-family: 'HakgyoansimDunggeunmiso', 'Noto Sans KR', sans-serif;
+      letter-spacing: -0.01em;
+    }
+
+    /* 부드러운 입체 버튼 */
+    .btn-soft {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, background-color 0.15s ease;
+      box-shadow: 0 2px 0 rgba(61, 46, 39, 0.1);
+    }
+    .btn-soft:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 0 rgba(61, 46, 39, 0.12);
+    }
+    .btn-soft:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 rgba(61, 46, 39, 0.08);
+    }
+    .btn-soft:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 교실 바닥 격자 (자유대형 이동 모드용) */
+    .board-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(176, 137, 104, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(176, 137, 104, 0.12) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* 모둠 영역 가이드 박스 */
+    .group-zone-box {
+      position: absolute;
+      border-radius: 1.5rem;
+      background: rgba(255, 248, 236, 0.85);
+      border: 2px dashed #DEC9B0;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.65);
+    }
+
+    /* 책상 카드 */
+    .desk-node {
+      position: absolute;
+      user-select: none;
+      touch-action: none;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+    .desk-node:hover {
+      z-index: 25;
+      box-shadow: 0 8px 18px rgba(61, 46, 39, 0.14);
+    }
+    .desk-node.is-dragging {
+      z-index: 40;
+      opacity: 0.92;
+      box-shadow: 0 14px 28px rgba(61, 46, 39, 0.24);
+      cursor: grabbing !important;
+    }
+    .desk-node.is-drop-target {
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.55) !important;
+      border-color: #D97706 !important;
+      z-index: 30;
+    }
+    .desk-node.is-selected {
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.45) !important;
+      border-color: #2563EB !important;
+      z-index: 32;
+    }
+    .desk-node.is-violated {
+      border-color: #EF4444 !important;
+      border-style: dashed !important;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.24);
+    }
+    .desk-node.is-disabled {
+      opacity: 0.42;
+      border-style: dashed !important;
+      background-color: #F3EFE9 !important;
+      border-color: #C7BBB0 !important;
+    }
+
+    @keyframes shufflePop {
+      0% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.5; }
+      60% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+    .desk-reveal-pop {
+      animation: shufflePop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* 스크롤바 */
+    .nice-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .nice-scroll::-webkit-scrollbar-track { background: transparent; }
+    .nice-scroll::-webkit-scrollbar-thumb { background: #DECBB8; border-radius: 999px; }
+
+    /* 공개(발표) 모드 시 사이드바/편집도구 숨김 */
+    body.reveal-mode #right-sidebar,
+    body.reveal-mode #layout-options-bar,
+    body.reveal-mode #direction-tabs-bar,
+    body.reveal-mode #free-desk-inspector,
+    body.reveal-mode #seat-overflow-banner,
+    body.reveal-mode #violations-svg-layer,
+    body.reveal-mode #mobile-sidebar-toggle,
+    body.reveal-mode .teacher-only-ui {
+      display: none !important;
+    }
+    body.reveal-mode #board-stage-outer {
+      padding: 0.5rem 1rem !important;
+    }
+
+    /* 선생님 방향 강조 테두리 */
+    #classroom-board.is-teacher-view {
+      border-color: #2D5A43 !important;
+      box-shadow: 0 12px 32px rgba(45, 90, 67, 0.16) !important;
+    }
+
+    /* 인쇄 스타일 */
+    @media print {
+      @page {
+        size: landscape A4;
+        margin: 8mm;
+      }
+      body {
+        background: #FFFFFF !important;
+        overflow: visible !important;
+      }
+      header, #right-sidebar, #direction-tabs-bar, #layout-tabs-row, #layout-options-bar,
+      #free-desk-inspector, #seat-overflow-banner, #bottom-action-bar,
+      #violations-svg-layer, #toast-box, #mobile-sidebar-toggle, .no-print {
+        display: none !important;
+      }
+      #print-header {
+        display: flex !important;
+      }
+      #app-shell, #workspace-main, #board-column, #board-stage-outer {
+        display: block !important;
+        overflow: visible !important;
+        height: auto !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #classroom-board {
+        box-shadow: none !important;
+        border: 2px solid #4A3728 !important;
+        transform: scale(1) !important;
+        margin: 0 auto !important;
+      }
+      .desk-node {
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="overflow-x-hidden lg:overflow-hidden">
+
+  <!-- 인쇄 전용 헤더 -->
+  <div id="print-header" class="hidden items-center justify-between border-b-2 border-[#3D2E27] pb-2 mb-3 px-2">
+    <h1 id="print-class-title" class="font-title text-2xl font-bold text-ink">우리 반 자리 배치표</h1>
+    <div id="print-meta-text" class="text-sm text-inkSoft font-medium"></div>
+  </div>
+
+  <!-- 메인 앱 셸 -->
+  <div id="app-shell" class="flex flex-col h-screen h-dvh">
+
+    <!-- 상단 헤더 -->
+    <header class="shrink-0 bg-white/92 backdrop-blur border-b-2 border-[#ECE0D1] px-3 sm:px-5 py-2.5 z-30 shadow-xs">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+        <!-- 로고 + 편집 가능한 학급 이름 -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-[#FDE68A] to-[#F59E0B] border-2 border-white shadow-sm flex items-center justify-center text-xl shrink-0">
+            🪑
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <button id="edit-class-title-btn" type="button" title="학급 이름 바꾸기"
+                class="group flex items-center gap-1 font-title font-bold text-base sm:text-xl text-ink hover:text-[#B45309] truncate cursor-pointer">
+                <span id="class-title-text" class="truncate">우리 반 자리 배치 매니저</span>
+                <span class="text-xs opacity-50 group-hover:opacity-100 no-print">✏️</span>
+              </button>
+              <span id="header-count-badge" class="hidden sm:inline-flex items-center text-[11px] font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] px-2 py-0.5 rounded-full whitespace-nowrap">
+                24명 / 24석
+              </span>
+            </div>
+            <div id="header-sub-status" class="text-[11px] text-inkSoft font-medium truncate">
+              일자대형 · 학생 방향(칠판 위) · 규칙 0건 충족
+            </div>
+          </div>
+        </div>
+
+        <!-- 상단 유틸리티 버튼 -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="reveal-mode-btn" type="button" title="TV/전자칠판 학생 공개 모드"
+            class="btn-soft bg-[#FFF1F5] hover:bg-[#FFE0EA] text-[#BE185D] border border-[#FBCFE8] rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-title font-bold flex items-center gap-1 cursor-pointer">
+            <span>📺</span><span id="reveal-mode-label">공개 모드</span>
+          </button>
+
+          <button id="view-toggle-btn" type="button" title="학생 방향 ↔ 선생님 방향 전환"
+            class="btn-soft teacher-only-ui bg-[#F0F9F4] hover:bg-[#DDF2E6] text-[#1E5C3E] border border-[#B2DEC7] rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 cursor-pointer">
+            <span>🔄</span><span id="view-toggle-label" class="hidden sm:inline">선생님 시점</span>
+          </button>
+
+          <button id="undo-btn" type="button" disabled title="실행 취소"
+            class="btn-soft teacher-only-ui bg-white border border-[#E6DACB] rounded-xl px-2.5 py-1.5 text-xs font-bold text-ink cursor-pointer">
+            ↩️ <span class="hidden md:inline">되돌리기</span>
+          </button>
+
+          <button id="export-png-btn" type="button" title="자리 배치표 이미지 저장"
+            class="btn-soft bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 cursor-pointer">
+            <span>🖼️</span><span class="hidden sm:inline">PNG 저장</span>
+          </button>
+
+          <button id="print-btn" type="button" title="A4 가로 인쇄"
+            class="btn-soft bg-white border border-[#E6DACB] rounded-xl px-2.5 py-1.5 text-xs font-bold text-ink cursor-pointer">
+            <span>🖨️</span><span class="hidden sm:inline">인쇄</span>
+          </button>
+
+          <button id="sound-btn" type="button" title="효과음 켜기/끄기"
+            class="btn-soft bg-white border border-[#E6DACB] rounded-xl w-8 h-8 flex items-center justify-center text-sm cursor-pointer">
+            🔊
+          </button>
+
+          <button id="mobile-sidebar-toggle" type="button"
+            class="lg:hidden btn-soft bg-[#FEF3C7] border border-[#FCD34D] text-[#92400E] rounded-xl px-2.5 py-1.5 text-xs font-title font-bold cursor-pointer">
+            📋 규칙·명단
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 작업 공간 -->
+    <main id="workspace-main" class="flex-1 min-h-0 flex max-w-[1600px] w-full mx-auto relative">
+
+      <!-- 좌측/중앙: 교실 보드 영역 -->
+      <section id="board-column" class="flex-1 min-w-0 flex flex-col p-2.5 sm:p-3.5 gap-2 overflow-hidden">
+
+        <!-- 1. 만들기 방향 탭 (학생 방향 vs 선생님 방향) -->
+        <div id="direction-tabs-bar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 bg-white/90 border border-[#EAE0D3] rounded-2xl p-1.5 shadow-xs">
+          <div class="grid grid-cols-2 gap-1.5 w-full sm:w-auto sm:min-w-[380px]">
+            <button id="dir-tab-student" type="button"
+              class="btn-soft rounded-xl px-3 py-1.5 font-title font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer bg-[#FFF3D6] border-2 border-[#F59E0B] text-[#78350F]">
+              <span>🧑‍🎓</span><span>칠판 위에서 만들기 (학생 방향)</span>
+            </button>
+            <button id="dir-tab-teacher" type="button"
+              class="btn-soft rounded-xl px-3 py-1.5 font-title font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer bg-white border-2 border-transparent text-inkSoft">
+              <span>🧑‍🏫</span><span>선생님 방향에서 만들기 (교탁 시점)</span>
+            </button>
+          </div>
+          <span id="direction-hint-pill" class="hidden xl:inline-flex items-center gap-1 text-[11px] font-bold text-inkSoft px-2">
+            앞줄(칠판 근처)·창가·복도 규칙은 실제 교실 위치 기준으로 똑똑하게 유지돼요!
+          </span>
+        </div>
+
+        <!-- 2. 대형 선택 탭 (일자 · 모둠 · 자유) & 창가/복도 전환 -->
+        <div id="layout-tabs-row" class="shrink-0 flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex bg-white/90 border border-[#EAE0D3] p-1 rounded-2xl shadow-xs">
+            <button type="button" data-layout="row" class="layout-tab-btn px-3 sm:px-4 py-1.5 rounded-xl font-title font-bold text-xs sm:text-sm cursor-pointer bg-[#F59E0B] text-white shadow-xs">
+              📐 일자대형
+            </button>
+            <button type="button" data-layout="group" class="layout-tab-btn px-3 sm:px-4 py-1.5 rounded-xl font-title font-bold text-xs sm:text-sm cursor-pointer text-inkSoft">
+              🧩 모둠대형
+            </button>
+            <button type="button" data-layout="free" class="layout-tab-btn px-3 sm:px-4 py-1.5 rounded-xl font-title font-bold text-xs sm:text-sm cursor-pointer text-inkSoft">
+              ✨ 자유대형
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 teacher-only-ui">
+            <button id="window-side-btn" type="button"
+              class="btn-soft bg-white border border-[#E6DACB] rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-ink cursor-pointer">
+              🪟 창가 위치 바꾸기
+            </button>
+            <button id="clear-locks-btn" type="button"
+              class="btn-soft bg-white border border-[#E6DACB] rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-inkSoft cursor-pointer">
+              🔓 고정 모두 풀기
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. 선택 대형별 세부 옵션 바 -->
+        <div id="layout-options-bar" class="shrink-0 bg-white/90 border border-[#EAE0D3] rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold shadow-xs">
+          <div id="layout-options-controls" class="flex flex-wrap items-center gap-1.5"></div>
+          <div id="layout-tip-text" class="text-[11px] font-medium text-inkSoft"></div>
+        </div>
+
+        <!-- 자유대형 전용 선택 책상 회전/삭제 미니 바 -->
+        <div id="free-desk-inspector" class="hidden items-center justify-between gap-2 bg-[#FFF7E8] border border-[#F5DCB0] rounded-xl px-3 py-1.5 text-xs shrink-0">
+          <div class="flex items-center gap-2 font-bold text-[#7A541C]">
+            <span>🪑 선택된 책상:</span>
+            <span id="inspector-seat-label" class="font-title text-ink">-</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="desk-rot-left-btn" type="button" class="btn-soft bg-white border border-[#E8D2A6] px-2 py-1 rounded-lg font-bold text-ink cursor-pointer">↺ -15°</button>
+            <button id="desk-rot-reset-btn" type="button" class="btn-soft bg-white border border-[#E8D2A6] px-2 py-1 rounded-lg font-bold text-ink cursor-pointer">0°</button>
+            <button id="desk-rot-right-btn" type="button" class="btn-soft bg-white border border-[#E8D2A6] px-2 py-1 rounded-lg font-bold text-ink cursor-pointer">↻ +15°</button>
+            <button id="desk-delete-btn" type="button" class="btn-soft bg-[#FFF0F3] border border-[#FFC4D2] text-[#D94D7C] px-2.5 py-1 rounded-lg font-bold cursor-pointer ml-1">삭제</button>
+          </div>
+        </div>
+
+        <!-- 학생수 > 좌석수 경고 배너 -->
+        <div id="seat-overflow-banner" class="hidden items-center justify-between gap-2 bg-[#FFF2F2] border-2 border-[#FCA5A5] rounded-xl px-3 py-1.5 text-xs shrink-0">
+          <span id="seat-overflow-text" class="font-bold text-[#B91C1C]">좌석이 부족합니다.</span>
+          <button id="auto-add-seats-btn" type="button"
+            class="btn-soft bg-[#EF4444] text-white font-title font-bold px-3 py-1 rounded-lg cursor-pointer shrink-0">
+            ✨ 책상 자동 맞추기
+          </button>
+        </div>
+
+        <!-- 4. 스케일 반응형 교실 보드 영역 -->
+        <div id="board-stage-outer" class="flex-1 min-h-0 flex items-center justify-center overflow-hidden relative">
+          <div id="classroom-board"
+            class="relative rounded-[1.75rem] border-[3px] border-[#DFCCB4] bg-[#FFFEFB] shadow-[0_12px_32px_rgba(110,82,58,0.12)] shrink-0 origin-center transition-colors duration-200"
+            style="width: 920px; height: 680px;">
+
+            <!-- 상단 라벨 (학생 방향: 칠판+교탁 / 선생님 방향: 교실 뒷면) -->
+            <div id="board-top-landmark" class="absolute top-3 left-0 right-0 flex justify-center pointer-events-none z-10"></div>
+
+            <!-- 하단 라벨 (학생 방향: 교실 뒷면 / 선생님 방향: 교탁+칠판) -->
+            <div id="board-bottom-landmark" class="absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none z-10"></div>
+
+            <!-- 좌/우 창가·복도 라벨 -->
+            <div id="board-left-side-label" class="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none z-10"></div>
+            <div id="board-right-side-label" class="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none z-10"></div>
+
+            <!-- 모둠 가이드 박스 레이어 -->
+            <div id="group-zones-layer" class="absolute inset-0 pointer-events-none z-0"></div>
+
+            <!-- 책상 카드들이 렌더링되는 레이어 -->
+            <div id="seats-layer" class="absolute inset-0 z-10"></div>
+
+            <!-- 위반 규칙 연결선 SVG 레이어 (선생님 모드에서만 표시) -->
+            <svg id="violations-svg-layer" class="absolute inset-0 w-full h-full pointer-events-none z-20" viewBox="0 0 920 680"></svg>
+          </div>
+        </div>
+
+        <!-- 5. 하단 핵심 실행 바 -->
+        <div id="bottom-action-bar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 bg-white/95 border border-[#EAE0D3] rounded-2xl px-3 py-2 shadow-sm">
+          <div id="rule-status-pill" class="flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857]">
+            <span>✅</span><span>적용 규칙 0건 · 모두 충족</span>
+          </div>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="empty-seats-btn" type="button"
+              class="btn-soft teacher-only-ui bg-[#F7F1E8] hover:bg-[#EFE5D8] border border-[#E4D5C3] text-inkSoft font-title font-bold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+              🧹 비우기
+            </button>
+            <button id="shuffle-reveal-btn" type="button"
+              class="btn-soft bg-gradient-to-b from-[#F472B6] to-[#DB2777] text-white font-title font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl cursor-pointer flex items-center gap-1">
+              <span>🎉</span><span>두근두근 뽑기</span>
+            </button>
+            <button id="smart-assign-btn" type="button"
+              class="btn-soft bg-gradient-to-b from-[#34D399] to-[#059669] text-white font-title font-bold text-xs sm:text-sm px-4 sm:px-5 py-2 rounded-xl cursor-pointer flex items-center gap-1.5 shadow-md">
+              <span>🎲</span><span>규칙 반영 자리 배치</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 우측 사이드바: 규칙 · 학생 명단 · 배치표 저장함 -->
+      <aside id="right-sidebar"
+        class="fixed lg:static inset-y-0 right-0 w-[330px] sm:w-[360px] max-w-[92vw] bg-[#FFFDFA] border-l-2 border-[#ECE0D1] shadow-2xl lg:shadow-none z-40 transform translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col">
+
+        <!-- 모바일 닫기 헤더 -->
+        <div class="lg:hidden flex items-center justify-between px-4 py-3 border-b border-[#ECE0D1]">
+          <span class="font-title font-bold text-base text-ink">📋 규칙 · 학생 · 저장함</span>
+          <button id="close-mobile-sidebar-btn" type="button" class="w-8 h-8 rounded-full bg-[#F5EDE4] font-bold text-ink cursor-pointer">✕</button>
+        </div>
+
+        <!-- 사이드바 탭 -->
+        <div class="shrink-0 grid grid-cols-3 gap-1 p-2.5 bg-[#FAF4EC] border-b border-[#ECE0D1]">
+          <button type="button" data-stab="rules" class="sidebar-tab-btn py-2 rounded-xl font-title font-bold text-xs sm:text-sm bg-white text-[#B45309] shadow-xs cursor-pointer">
+            📋 배치 규칙 <span id="tab-rule-count" class="text-[10px] bg-[#FEF3C7] text-[#92400E] px-1.5 py-0.5 rounded-full ml-0.5">0</span>
+          </button>
+          <button type="button" data-stab="students" class="sidebar-tab-btn py-2 rounded-xl font-title font-bold text-xs sm:text-sm text-inkSoft cursor-pointer">
+            👥 학생 <span id="tab-student-count" class="text-[10px] bg-[#EFE6DC] text-ink px-1.5 py-0.5 rounded-full ml-0.5">24</span>
+          </button>
+          <button type="button" data-stab="snapshots" class="sidebar-tab-btn py-2 rounded-xl font-title font-bold text-xs sm:text-sm text-inkSoft cursor-pointer">
+            🗂️ 저장함
+          </button>
+        </div>
+
+        <!-- 탭 내용: 1) 배치 규칙 -->
+        <div id="stab-panel-rules" class="flex-1 min-h-0 overflow-y-auto nice-scroll p-3.5 space-y-3.5">
+          <!-- 자연어 빠른 규칙 입력 -->
+          <div class="bg-[#FFF8EB] border-2 border-[#F6DFB0] rounded-2xl p-3">
+            <label for="nl-rule-input" class="block font-title font-bold text-xs text-[#92400E] mb-1.5">
+              💬 말로 편하게 규칙 입력하기
+            </label>
+            <div class="flex gap-1.5">
+              <input id="nl-rule-input" type="text" placeholder="예: 김민수 박지훈 떨어뜨리기"
+                class="flex-1 min-w-0 bg-white border border-[#EAC885] rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink focus:outline-none focus:border-[#D97706]" />
+              <button id="nl-rule-add-btn" type="button"
+                class="btn-soft bg-[#F59E0B] text-white font-title font-bold text-xs px-3 py-1.5 rounded-xl shrink-0 cursor-pointer">
+                등록
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-2">
+              <button type="button" data-nl-ex="김민수 박지훈 떨어뜨리기" class="nl-ex-chip text-[10px] bg-white border border-[#EED9AF] text-[#78350F] rounded-full px-2 py-0.5 cursor-pointer hover:bg-[#FEF3C7]">떨어뜨리기</button>
+              <button type="button" data-nl-ex="이서연 최유나 붙여앉히기" class="nl-ex-chip text-[10px] bg-white border border-[#EED9AF] text-[#78350F] rounded-full px-2 py-0.5 cursor-pointer hover:bg-[#FEF3C7]">붙여앉히기</button>
+              <button type="button" data-nl-ex="한지민 앞자리" class="nl-ex-chip text-[10px] bg-white border border-[#EED9AF] text-[#78350F] rounded-full px-2 py-0.5 cursor-pointer hover:bg-[#FEF3C7]">앞자리</button>
+              <button type="button" data-nl-ex="정우진 뒷자리" class="nl-ex-chip text-[10px] bg-white border border-[#EED9AF] text-[#78350F] rounded-full px-2 py-0.5 cursor-pointer hover:bg-[#FEF3C7]">뒷자리</button>
+              <button type="button" data-nl-ex="강현우 창가" class="nl-ex-chip text-[10px] bg-white border border-[#EED9AF] text-[#78350F] rounded-full px-2 py-0.5 cursor-pointer hover:bg-[#FEF3C7]">창가</button>
+              <button type="button" data-nl-ex="남녀 혼합" class="nl-ex-chip text-[10px] bg-white border border-[#EED9AF] text-[#78350F] rounded-full px-2 py-0.5 cursor-pointer hover:bg-[#FEF3C7]">남녀 혼합</button>
+            </div>
+          </div>
+
+          <!-- 정밀 규칙 빌더 -->
+          <div class="bg-white border border-[#EAE0D3] rounded-2xl p-3 space-y-2 shadow-xs">
+            <div class="font-title font-bold text-xs text-ink">🎯 직접 선택해 규칙 추가</div>
+            <select id="rule-type-select" class="w-full bg-[#FAF6F0] border border-[#E3D5C5] rounded-xl px-2.5 py-1.5 text-xs font-bold text-ink focus:outline-none">
+              <option value="apart_group">🚫 같은 짝/모둠 떨어뜨리기</option>
+              <option value="apart_adj">↔️ 상하좌우·대각선 떨어뜨리기</option>
+              <option value="together">🤝 같은 짝/모둠 붙여앉히기</option>
+              <option value="front">⬆️ 앞자리 (칠판 근처) 배치</option>
+              <option value="back">⬇️ 뒷자리 배치</option>
+              <option value="window">🪟 창가 줄 배치</option>
+              <option value="hallway">🚪 복도 줄 배치</option>
+            </select>
+            <div class="grid grid-cols-2 gap-1.5">
+              <select id="rule-stu-a" class="bg-[#FAF6F0] border border-[#E3D5C5] rounded-xl px-2 py-1.5 text-xs font-medium text-ink focus:outline-none"></select>
+              <select id="rule-stu-b" class="bg-[#FAF6F0] border border-[#E3D5C5] rounded-xl px-2 py-1.5 text-xs font-medium text-ink focus:outline-none"></select>
+            </div>
+            <button id="add-rule-btn" type="button"
+              class="btn-soft w-full bg-[#3D2E27] text-white font-title font-bold text-xs py-2 rounded-xl cursor-pointer">
+              + 이 규칙 추가하기
+            </button>
+          </div>
+
+          <!-- 전역 배치 옵션 -->
+          <div class="bg-white border border-[#EAE0D3] rounded-2xl p-3 space-y-2.5 shadow-xs">
+            <div class="font-title font-bold text-xs text-ink">⚙️ 전역 자리 배치 옵션</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-gmode="any" class="gender-opt-btn py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]">남녀 자유</button>
+              <button type="button" data-gmode="mixed" class="gender-opt-btn py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer bg-white border-[#E3D5C5] text-inkSoft">남녀 혼합</button>
+              <button type="button" data-gmode="same" class="gender-opt-btn py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer bg-white border-[#E3D5C5] text-inkSoft">동성끼리</button>
+            </div>
+            <label class="flex items-center justify-between gap-2 text-xs font-bold text-ink cursor-pointer bg-[#FAF6F0] px-2.5 py-2 rounded-xl">
+              <span>🔁 이전 자리 · 이전 짝 피하기</span>
+              <input id="avoid-prev-checkbox" type="checkbox" class="w-4 h-4 accent-[#059669] cursor-pointer" />
+            </label>
+          </div>
+
+          <!-- 등록된 규칙 목록 -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-title font-bold text-xs text-ink">등록된 규칙 목록</span>
+              <button id="clear-all-rules-btn" type="button" class="text-[11px] font-bold text-[#DC2626] hover:underline cursor-pointer">전체 삭제</button>
+            </div>
+            <div id="rules-list" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 탭 내용: 2) 학생 명단 -->
+        <div id="stab-panel-students" class="hidden flex-1 min-h-0 overflow-y-auto nice-scroll p-3.5 space-y-3">
+          <div class="bg-white border border-[#EAE0D3] rounded-2xl p-3 space-y-2 shadow-xs">
+            <div class="font-title font-bold text-xs text-ink">➕ 학생 추가</div>
+            <div class="flex gap-1.5">
+              <input id="add-stu-name" type="text" maxlength="10" placeholder="이름 입력"
+                class="flex-1 min-w-0 bg-[#FAF6F0] border border-[#E3D5C5] rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink focus:outline-none" />
+              <select id="add-stu-gender" class="bg-[#FAF6F0] border border-[#E3D5C5] rounded-xl px-2 py-1.5 text-xs font-bold text-ink">
+                <option value="M">남</option>
+                <option value="F">여</option>
+              </select>
+              <button id="add-stu-btn" type="button" class="btn-soft bg-[#059669] text-white font-title font-bold text-xs px-3 py-1.5 rounded-xl cursor-pointer">추가</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              <button id="open-bulk-modal-btn" type="button" class="btn-soft bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] font-bold text-[11px] py-1.5 rounded-xl cursor-pointer">📋 엑셀 붙여넣기</button>
+              <button id="sort-students-btn" type="button" class="btn-soft bg-[#FAF6F0] text-ink border border-[#E3D5C5] font-bold text-[11px] py-1.5 rounded-xl cursor-pointer">🔤 가나다 정렬</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between px-0.5">
+            <span id="student-gender-summary" class="text-[11px] font-bold text-inkSoft">총 24명 (남 12 · 여 12)</span>
+            <button id="reset-demo-students-btn" type="button" class="text-[11px] font-bold text-[#B45309] hover:underline cursor-pointer">기본 명단 복원</button>
+          </div>
+          <div id="students-list" class="space-y-1.5"></div>
+        </div>
+
+        <!-- 탭 내용: 3) 배치표 저장함 -->
+        <div id="stab-panel-snapshots" class="hidden flex-1 min-h-0 overflow-y-auto nice-scroll p-3.5 space-y-3">
+          <div class="bg-white border border-[#EAE0D3] rounded-2xl p-3 space-y-2 shadow-xs">
+            <div class="font-title font-bold text-xs text-ink">💾 현재 배치표 스냅샷 저장</div>
+            <div class="flex gap-1.5">
+              <input id="snapshot-title-input" type="text" maxlength="20" placeholder="예: 3월 첫째 주 자리"
+                class="flex-1 min-w-0 bg-[#FAF6F0] border border-[#E3D5C5] rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink focus:outline-none" />
+              <button id="save-snapshot-btn" type="button" class="btn-soft bg-[#F59E0B] text-white font-title font-bold text-xs px-3 py-1.5 rounded-xl cursor-pointer">저장</button>
+            </div>
+          </div>
+
+          <div id="snapshots-list" class="space-y-2"></div>
+
+          <div class="pt-3 border-t border-dashed border-[#E6DACB]">
+            <button id="factory-reset-btn" type="button"
+              class="btn-soft w-full bg-[#FFF0F3] text-[#BE123C] border border-[#FECDD3] font-bold text-xs py-2 rounded-xl cursor-pointer">
+              🗑️ 모든 데이터 초기화
+            </button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 모바일 사이드바 백드롭 -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-black/35 z-30 hidden lg:hidden"></div>
+
+  <!-- 엑셀 명단 붙여넣기 모달 -->
+  <div id="bulk-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-md bg-white border-4 border-[#BFDBFE] rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-title font-bold text-lg text-ink">📋 엑셀/한글 명단 일괄 입력</h3>
+        <button id="close-bulk-modal-btn" type="button" class="w-8 h-8 rounded-full bg-[#F5EFE6] font-bold cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-inkSoft mb-2 leading-relaxed">
+        한 줄에 한 명씩 입력하거나 엑셀에서 복사해 붙여 넣으세요.<br />
+        성별은 이름 뒤에 <strong>남/여</strong> 또는 <strong>M/F</strong>를 탭/띄어쓰기/쉼표로 구분하면 자동 인식돼요!
+      </p>
+      <textarea id="bulk-textarea" rows="8" placeholder="김민수 남&#10;이서연 여&#10;박지훈, M&#10;최유나, F"
+        class="w-full bg-[#F8FBFF] border-2 border-[#DBEAFE] rounded-2xl p-3 text-xs font-medium text-ink focus:outline-none focus:border-[#3B82F6] nice-scroll mb-3"></textarea>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="bulk-append-btn" type="button" class="btn-soft bg-[#E0F2FE] text-[#0369A1] font-title font-bold text-xs py-2.5 rounded-xl cursor-pointer">기존 명단에 추가</button>
+        <button id="bulk-replace-btn" type="button" class="btn-soft bg-[#2563EB] text-white font-title font-bold text-xs py-2.5 rounded-xl cursor-pointer">명단 전체 교체</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 학급 제목 변경 모달 -->
+  <div id="title-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-xs bg-white border-4 border-[#FCD34D] rounded-3xl p-5 shadow-2xl text-center">
+      <div class="text-3xl mb-1.5">🏫</div>
+      <h3 class="font-title font-bold text-lg text-ink mb-2">학급 이름 설정</h3>
+      <input id="title-modal-input" type="text" maxlength="24" placeholder="예: 4학년 2반 자리 배치표"
+        class="w-full bg-[#FFFDF7] border-2 border-[#FDE68A] rounded-xl px-3 py-2 text-center font-title font-bold text-ink focus:outline-none focus:border-[#F59E0B] mb-3" />
+      <div class="grid grid-cols-2 gap-2">
+        <button id="cancel-title-btn" type="button" class="btn-soft bg-[#F5EFE6] text-ink font-title font-bold text-sm py-2 rounded-xl cursor-pointer">취소</button>
+        <button id="save-title-btn" type="button" class="btn-soft bg-[#F59E0B] text-white font-title font-bold text-sm py-2 rounded-xl cursor-pointer">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 공통 확인 모달 (confirm 대체) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-xs bg-white border-4 border-[#FECDD3] rounded-3xl p-5 shadow-2xl text-center">
+      <div class="text-3xl mb-1.5">⚠️</div>
+      <h3 id="confirm-modal-title" class="font-title font-bold text-lg text-ink mb-1">확인해 주세요</h3>
+      <p id="confirm-modal-desc" class="text-xs text-inkSoft mb-4 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="confirm-cancel-btn" type="button" class="btn-soft bg-[#F5EFE6] text-ink font-title font-bold text-sm py-2 rounded-xl cursor-pointer">취소</button>
+        <button id="confirm-ok-btn" type="button" class="btn-soft bg-[#E11D48] text-white font-title font-bold text-sm py-2 rounded-xl cursor-pointer">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div id="toast-text" class="bg-[#3D2E27] text-white font-title font-bold text-xs sm:text-sm px-5 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    /***********************************************************
+     * 1. 상수 · 기본 데이터 · Web Audio 효과음
+     ***********************************************************/
+    const STORAGE_KEY = 'class_seat_manager_v2';
+    const BOARD_W = 920;
+    const BOARD_H = 680;
+
+    const RULE_LABELS = {
+      apart_group: '같은 짝/모둠 분리',
+      apart_adj: '주변(상하좌우·대각) 분리',
+      together: '짝/모둠 붙여앉히기',
+      front: '앞자리 배치',
+      back: '뒷자리 배치',
+      window: '창가 배치',
+      hallway: '복도 배치'
+    };
+
+    const TWO_STUDENT_RULES = new Set(['apart_group', 'apart_adj', 'together']);
+
+    function makeDefaultStudents() {
+      const sample = [
+        ['김민수', 'M'], ['이서연', 'F'], ['박지훈', 'M'], ['최유나', 'F'],
+        ['정우진', 'M'], ['한지민', 'F'], ['강현우', 'M'], ['조수아', 'F'],
+        ['윤도현', 'M'], ['장서현', 'F'], ['임시우', 'M'], ['송하은', 'F'],
+        ['오지호', 'M'], ['서지아', 'F'], ['신예준', 'M'], ['권다은', 'F'],
+        ['황준서', 'M'], ['안채원', 'F'], ['류건우', 'M'], ['홍지우', 'F'],
+        ['배민재', 'M'], ['문소율', 'F'], ['손도윤', 'M'], ['양예린', 'F']
+      ];
+      return sample.map(([name, gender], idx) => ({
+        id: `stu_${idx + 1}`,
+        name,
+        gender
+      }));
+    }
+
+    const Sound = {
+      ctx: null,
+      muted: false,
+      init() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        } catch (e) {}
+      },
+      tone(freq, dur = 0.08, type = 'triangle', vol = 0.09, delay = 0) {
+        if (this.muted) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(vol, now + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          o.connect(g);
+          g.connect(this.ctx.destination);
+          o.start(now);
+          o.stop(now + dur + 0.02);
+        } catch (e) {}
+      },
+      click() { this.tone(520, 0.05, 'sine', 0.06); },
+      swap()  { this.tone(440, 0.06, 'triangle', 0.08); this.tone(660, 0.08, 'triangle', 0.08, 0.04); },
+      done()  { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.09, i * 0.06)); },
+      warn()  { this.tone(240, 0.1, 'sawtooth', 0.06); }
+    };
+
+    /***********************************************************
+     * 2. 앱 전역 상태 & 저장/불러오기
+     ***********************************************************/
+    const state = {
+      classTitle: '우리 반 자리 배치 매니저',
+      layoutType: 'row', // 'row' | 'group' | 'free'
+      viewFromTeacher: false, // false: 학생 방향(칠판 위), true: 선생님 방향(교탁 아래)
+      windowSide: 'left', // 물리 기준 학생 방향 왼쪽/오른쪽
+      revealMode: false,
+      muted: false,
+      freeMode: 'swap', // 'swap' | 'move'
+      snapGrid: true,
+      rowConfig: { cols: 6, rows: 4, pairGap: true, pairSize: 2 },
+      groupConfig: { groupCount: 6, seatsPerGroup: 4, groupCols: 3 },
+      students: [],
+      seats: [],
+      rules: [],
+      globalOpts: {
+        genderMode: 'any', // 'any' | 'mixed' | 'same'
+        avoidPrev: false
+      },
+      prevSeatMap: {},   // { studentId: seatId }
+      prevPairSet: [],   // ["stuA|stuB", ...]
+      snapshots: []
+    };
+
+    let selectedSeatId = null;
+    let undoStack = [];
+    let isShufflingAnim = false;
+    let pendingConfirmFn = null;
+    let currentBoardScale = 1;
+    let activeSidebarTab = 'rules';
+    let lastViolationResult = { violatedSeatIds: new Set(), violatedRuleIds: new Set(), links: [], totalViolations: 0 };
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getStudentById(id) {
+      return state.students.find(s => s.id === id) || null;
+    }
+
+    function getSeatById(id) {
+      return state.seats.find(s => s.id === id) || null;
+    }
+
+    function resetDefaults() {
+      state.classTitle = '우리 반 자리 배치 매니저';
+      state.layoutType = 'row';
+      state.viewFromTeacher = false;
+      state.windowSide = 'left';
+      state.revealMode = false;
+      state.freeMode = 'swap';
+      state.snapGrid = true;
+      state.rowConfig = { cols: 6, rows: 4, pairGap: true, pairSize: 2 };
+      state.groupConfig = { groupCount: 6, seatsPerGroup: 4, groupCols: 3 };
+      state.students = makeDefaultStudents();
+      state.rules = [];
+      state.globalOpts = { genderMode: 'any', avoidPrev: false };
+      state.prevSeatMap = {};
+      state.prevPairSet = [];
+      state.snapshots = [];
+      state.seats = generateLayoutSeats('row', state.students.map(s => s.id));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.students) && Array.isArray(parsed.seats)) {
+            Object.assign(state, parsed);
+            state.rowConfig = { cols: 6, rows: 4, pairGap: true, pairSize: 2, ...(parsed.rowConfig || {}) };
+            state.groupConfig = { groupCount: 6, seatsPerGroup: 4, groupCols: 3, ...(parsed.groupConfig || {}) };
+            state.globalOpts = { genderMode: 'any', avoidPrev: false, ...(parsed.globalOpts || {}) };
+            state.revealMode = false;
+            Sound.muted = !!state.muted;
+            return;
+          }
+        }
+      } catch (e) {}
+      resetDefaults();
+      Sound.muted = !!state.muted;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          classTitle: state.classTitle,
+          layoutType: state.layoutType,
+          viewFromTeacher: state.viewFromTeacher,
+          windowSide: state.windowSide,
+          muted: state.muted,
+          freeMode: state.freeMode,
+          snapGrid: state.snapGrid,
+          rowConfig: state.rowConfig,
+          groupConfig: state.groupConfig,
+          students: state.students,
+          seats: state.seats,
+          rules: state.rules,
+          globalOpts: state.globalOpts,
+          prevSeatMap: state.prevSeatMap,
+          prevPairSet: state.prevPairSet,
+          snapshots: state.snapshots
+        }));
+      } catch (e) {}
+    }
+
+    /***********************************************************
+     * 3. 실행 취소 (Undo)
+     ***********************************************************/
+    function pushUndo() {
+      undoStack.push({
+        layoutType: state.layoutType,
+        seats: JSON.parse(JSON.stringify(state.seats)),
+        rowConfig: { ...state.rowConfig },
+        groupConfig: { ...state.groupConfig }
+      });
+      if (undoStack.length > 20) undoStack.shift();
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('undo-btn');
+      if (btn) btn.disabled = undoStack.length === 0;
+    }
+
+    function performUndo() {
+      if (undoStack.length === 0) return;
+      const prev = undoStack.pop();
+      state.layoutType = prev.layoutType;
+      state.seats = prev.seats;
+      state.rowConfig = { ...prev.rowConfig };
+      state.groupConfig = { ...prev.groupConfig };
+      selectedSeatId = null;
+      Sound.click();
+      saveState();
+      renderAll();
+      showToast('↩️ 이전 상태로 되돌렸어요.');
+    }
+
+    /***********************************************************
+     * 4. 3종 대형(일자 · 모둠 · 자유) 좌석 생성기
+     ***********************************************************/
+    function toViewCoord(x, y) {
+      if (!state.viewFromTeacher) return { x, y };
+      return { x: BOARD_W - x, y: BOARD_H - y };
+    }
+
+    function generateLayoutSeats(layoutType, assignStudentIds = [], presetFree = null) {
+      const seats = [];
+      const usableLeft = 66;
+      const usableRight = BOARD_W - 66;
+      const usableTop = 140;
+      const usableBot = 594;
+
+      if (layoutType === 'row') {
+        const cols = Math.max(1, Math.min(10, parseInt(state.rowConfig.cols, 10) || 6));
+        const rows = Math.max(1, Math.min(8, parseInt(state.rowConfig.rows, 10) || 4));
+        const pairGap = !!state.rowConfig.pairGap && cols >= 2;
+
+        const unitGaps = [];
+        let totalUnits = 0;
+        for (let c = 0; c < cols; c++) {
+          if (c > 0) {
+            const isAisle = pairGap && c % 2 === 0;
+            const g = isAisle ? 46 : 8;
+            unitGaps.push(g);
+            totalUnits += g;
+          }
+        }
+        const availW = usableRight - usableLeft;
+        const deskW = Math.max(58, Math.min(114, Math.floor((availW - totalUnits) / cols)));
+        const rowGap = rows >= 6 ? 14 : 20;
+        const deskH = Math.max(48, Math.min(78, Math.floor((usableBot - usableTop - (rows - 1) * rowGap) / rows)));
+
+        const totalRowW = cols * deskW + totalUnits;
+        const startX = (BOARD_W - totalRowW) / 2;
+        const totalColH = rows * deskH + (rows - 1) * rowGap;
+        const startY = usableTop + (usableBot - usableTop - totalColH) / 2;
+
+        let idx = 0;
+        for (let r = 0; r < rows; r++) {
+          let curX = startX;
+          for (let c = 0; c < cols; c++) {
+            if (c > 0) curX += unitGaps[c - 1];
+            const pairIdx = pairGap ? Math.floor(c / 2) : c;
+            seats.push({
+              id: `seat_${idx}`,
+              label: `${r + 1}줄-${c + 1}`,
+              x: Math.round(curX + deskW / 2),
+              y: Math.round(startY + r * (deskH + rowGap) + deskH / 2),
+              w: deskW,
+              h: deskH,
+              rot: 0,
+              row: r,
+              col: c,
+              pairId: pairGap ? `r${r}_p${pairIdx}` : null,
+              groupIdx: null,
+              studentId: assignStudentIds[idx] || null,
+              locked: false,
+              disabled: false
+            });
+            curX += deskW;
+            idx++;
+          }
+        }
+      } else if (layoutType === 'group') {
+        const groupCount = Math.max(1, Math.min(12, parseInt(state.groupConfig.groupCount, 10) || 6));
+        const seatsPerGroup = Math.max(2, Math.min(8, parseInt(state.groupConfig.seatsPerGroup, 10) || 4));
+        const effectiveCols = Math.max(1, Math.min(parseInt(state.groupConfig.groupCols, 10) || 3, groupCount));
+        const gRows = Math.ceil(groupCount / effectiveCols);
+        const innerCols = seatsPerGroup <= 1 ? 1 : seatsPerGroup <= 4 ? 2 : seatsPerGroup <= 6 ? 3 : 4;
+        const innerRows = Math.ceil(seatsPerGroup / innerCols);
+
+        const grpUsableTop = 148;
+        const grpUsableBot = 592;
+        const zonePadX = 32;
+        const zonePadY = 30;
+        const zoneW = Math.floor((usableRight - usableLeft - (effectiveCols - 1) * zonePadX) / effectiveCols);
+        const zoneH = Math.floor((grpUsableBot - grpUsableTop - (gRows - 1) * zonePadY) / gRows);
+
+        const deskGap = 8;
+        const deskW = Math.max(52, Math.min(104, Math.floor((zoneW - 24 - (innerCols - 1) * deskGap) / innerCols)));
+        const deskH = Math.max(42, Math.min(72, Math.floor((zoneH - 36 - (innerRows - 1) * deskGap) / innerRows)));
+
+        let idx = 0;
+        for (let g = 0; g < groupCount; g++) {
+          const gr = Math.floor(g / effectiveCols);
+          const gc = g % effectiveCols;
+          const groupsInThisRow = gr === gRows - 1 ? groupCount - gr * effectiveCols : effectiveCols;
+          const totalRowZoneW = groupsInThisRow * zoneW + (groupsInThisRow - 1) * zonePadX;
+          const rowStartX = (BOARD_W - totalRowZoneW) / 2;
+
+          const zx = rowStartX + gc * (zoneW + zonePadX) + zoneW / 2;
+          const zy = grpUsableTop + gr * (zoneH + zonePadY) + zoneH / 2 + 8;
+
+          const subW = innerCols * deskW + (innerCols - 1) * deskGap;
+          const subH = innerRows * deskH + (innerRows - 1) * deskGap;
+
+          for (let s = 0; s < seatsPerGroup; s++) {
+            const sr = Math.floor(s / innerCols);
+            const sc = s % innerCols;
+            const rowCount = sr === innerRows - 1 ? seatsPerGroup - sr * innerCols : innerCols;
+            const thisRowW = rowCount * deskW + (rowCount - 1) * deskGap;
+            const rowOffsetX = (subW - thisRowW) / 2;
+
+            seats.push({
+              id: `seat_${idx}`,
+              label: `${g + 1}모둠-${s + 1}`,
+              x: Math.round(zx - subW / 2 + rowOffsetX + sc * (deskW + deskGap) + deskW / 2),
+              y: Math.round(zy - subH / 2 + sr * (deskH + deskGap) + deskH / 2),
+              w: deskW,
+              h: deskH,
+              rot: 0,
+              row: gr * innerRows + sr,
+              col: gc * innerCols + sc,
+              pairId: null,
+              groupIdx: g,
+              studentId: assignStudentIds[idx] || null,
+              locked: false,
+              disabled: false
+            });
+            idx++;
+          }
+        }
+      } else {
+        // 자유대형 (U자 / 원형 / 반원 프리셋)
+        const count = Math.max(4, assignStudentIds.length || state.students.length || 18);
+        const mode = presetFree || 'u';
+        const cx = BOARD_W / 2;
+        const cy = 368;
+        const deskW = count <= 16 ? 88 : count <= 24 ? 78 : 68;
+        const deskH = count <= 16 ? 58 : count <= 24 ? 52 : 46;
+
+        for (let i = 0; i < count; i++) {
+          let x = cx, y = cy, rot = 0;
+          if (mode === 'circle') {
+            const ang = -Math.PI / 2 + (i / count) * Math.PI * 2;
+            x = cx + Math.cos(ang) * 310;
+            y = cy + Math.sin(ang) * 195;
+            rot = Math.round(((ang + Math.PI / 2) * 180 / Math.PI) % 360);
+          } else if (mode === 'semi') {
+            const t = count === 1 ? 0.5 : i / (count - 1);
+            const ang = Math.PI * 0.1 + t * Math.PI * 0.8;
+            const layer = i % 2 === 0 || count <= 14 ? 0 : 1;
+            const radX = layer === 0 ? 335 : 225;
+            const radY = layer === 0 ? 225 : 145;
+            x = cx + Math.cos(ang) * radX;
+            y = 185 + Math.sin(ang) * radY;
+            rot = Math.round((ang - Math.PI / 2) * 42);
+          } else {
+            // 기본 U자형 (양 옆 + 뒷줄)
+            const sideCnt = Math.floor(count / 3);
+            const bottomCnt = count - sideCnt * 2;
+            if (i < sideCnt) {
+              const step = sideCnt > 1 ? (495 - 185) / (sideCnt - 1) : 0;
+              x = 135;
+              y = 185 + i * step;
+              rot = 0;
+            } else if (i < sideCnt + bottomCnt) {
+              const bi = i - sideCnt;
+              const step = bottomCnt > 1 ? (660) / (bottomCnt - 1) : 0;
+              x = bottomCnt > 1 ? 130 + bi * step : cx;
+              y = 550;
+              rot = 0;
+            } else {
+              const ri = i - sideCnt - bottomCnt;
+              const step = sideCnt > 1 ? (495 - 185) / (sideCnt - 1) : 0;
+              x = BOARD_W - 135;
+              y = 495 - ri * step;
+              rot = 0;
+            }
+          }
+
+          seats.push({
+            id: `seat_${i}`,
+            label: `자유-${i + 1}`,
+            x: Math.round(Math.max(85, Math.min(BOARD_W - 85, x))),
+            y: Math.round(Math.max(130, Math.min(BOARD_H - 105, y))),
+            w: deskW,
+            h: deskH,
+            rot,
+            row: Math.round(y / 100),
+            col: Math.round(x / 100),
+            pairId: null,
+            groupIdx: null,
+            studentId: assignStudentIds[i] || null,
+            locked: false,
+            disabled: false
+          });
+        }
+      }
+
+      return seats;
+    }
+
+    function autoMatchSeatsToStudents() {
+      const needed = state.students.length;
+      if (needed === 0) return;
+      pushUndo();
+
+      if (state.layoutType === 'row') {
+        const cols = Math.max(1, state.rowConfig.cols);
+        state.rowConfig.rows = Math.max(1, Math.min(8, Math.ceil(needed / cols)));
+        const seen = new Set();
+        const keepIds = [];
+        state.seats.forEach(s => {
+          if (!s.disabled && s.studentId && getStudentById(s.studentId) && !seen.has(s.studentId)) {
+            seen.add(s.studentId);
+            keepIds.push(s.studentId);
+          }
+        });
+        const remainingIds = state.students.map(s => s.id).filter(id => !seen.has(id));
+        state.seats = generateLayoutSeats('row', [...keepIds, ...remainingIds]);
+      } else if (state.layoutType === 'group') {
+        state.groupConfig.groupCount = Math.max(1, Math.min(12, Math.ceil(needed / Math.max(1, state.groupConfig.seatsPerGroup))));
+        const seen = new Set();
+        const keepIds = [];
+        state.seats.forEach(s => {
+          if (!s.disabled && s.studentId && getStudentById(s.studentId) && !seen.has(s.studentId)) {
+            seen.add(s.studentId);
+            keepIds.push(s.studentId);
+          }
+        });
+        const remainingIds = state.students.map(s => s.id).filter(id => !seen.has(id));
+        state.seats = generateLayoutSeats('group', [...keepIds, ...remainingIds]);
+      } else {
+        const activeSeats = state.seats.filter(s => !s.disabled);
+        const shortage = needed - activeSeats.length;
+        if (shortage > 0) {
+          const placed = new Set(state.seats.map(s => s.studentId).filter(Boolean));
+          const unplaced = state.students.map(s => s.id).filter(id => !placed.has(id));
+          for (let i = 0; i < shortage; i++) {
+            const nIdx = state.seats.length;
+            state.seats.push({
+              id: `seat_${Date.now()}_${i}`,
+              label: `자유-${nIdx + 1}`,
+              x: 160 + ((i * 86) % 580),
+              y: 260 + Math.floor((i * 86) / 580) * 72,
+              w: 80,
+              h: 54,
+              rot: 0,
+              row: 2,
+              col: i % 6,
+              pairId: null,
+              groupIdx: null,
+              studentId: unplaced[i] || null,
+              locked: false,
+              disabled: false
+            });
+          }
+        }
+      }
+
+      Sound.done();
+      saveState();
+      renderAll();
+      showToast('✨ 학생 수에 맞게 책상을 딱 맞췄어요!');
+    }
+
+    /***********************************************************
+     * 5. 자리 배치 규칙 엔진 (자연어 파싱 · 위반 평가 · 스마트 최적화)
+     ***********************************************************/
+    function isSameUnit(s1, s2) {
+      if (!s1 || !s2 || s1.id === s2.id) return false;
+      if (state.layoutType === 'row' && s1.pairId && s2.pairId) return s1.pairId === s2.pairId;
+      if (state.layoutType === 'group' && s1.groupIdx !== null && s2.groupIdx !== null) return s1.groupIdx === s2.groupIdx;
+      return Math.hypot(s1.x - s2.x, s1.y - s2.y) <= 135;
+    }
+
+    function isAdjacent(s1, s2) {
+      if (!s1 || !s2 || s1.id === s2.id) return false;
+      if (state.layoutType === 'row') {
+        return Math.abs(s1.row - s2.row) <= 1 && Math.abs(s1.col - s2.col) <= 1;
+      }
+      if (state.layoutType === 'group' && s1.groupIdx !== null && s1.groupIdx === s2.groupIdx) return true;
+      return Math.hypot(s1.x - s2.x, s1.y - s2.y) <= 155;
+    }
+
+    function getSeatZoneFlags(seat) {
+      const active = state.seats.filter(s => !s.disabled);
+      if (active.length === 0) return { front: false, back: false, window: false, hallway: false };
+
+      const ys = active.map(s => s.y);
+      const xs = active.map(s => s.x);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const ySpan = Math.max(1, maxY - minY);
+      const xSpan = Math.max(1, maxX - minX);
+
+      const isFront = seat.y <= minY + ySpan * 0.36;
+      const isBack = seat.y >= maxY - ySpan * 0.36;
+      const isPhysLeft = seat.x <= minX + xSpan * 0.25;
+      const isPhysRight = seat.x >= maxX - xSpan * 0.25;
+
+      const isWindow = state.windowSide === 'left' ? isPhysLeft : isPhysRight;
+      const isHallway = state.windowSide === 'left' ? isPhysRight : isPhysLeft;
+
+      return { front: isFront, back: isBack, window: isWindow, hallway: isHallway };
+    }
+
+    function evaluateAssignment(seatStudentMap, collectDetails = false) {
+      const stuToSeat = new Map();
+      const activeSeats = state.seats.filter(s => !s.disabled);
+      activeSeats.forEach(s => {
+        const sid = seatStudentMap.get(s.id);
+        if (sid) stuToSeat.set(sid, s);
+      });
+
+      let penalty = 0;
+      const violatedSeatIds = new Set();
+      const violatedRuleIds = new Set();
+      const links = [];
+      let totalViolations = 0;
+
+      // 1) 개별 규칙 검사
+      for (const rule of state.rules) {
+        const sa = stuToSeat.get(rule.stuA);
+        if (!sa) continue;
+
+        if (TWO_STUDENT_RULES.has(rule.type)) {
+          const sb = stuToSeat.get(rule.stuB);
+          if (!sb) continue;
+          let violated = false;
+          if (rule.type === 'apart_group') violated = isSameUnit(sa, sb);
+          else if (rule.type === 'apart_adj') violated = isAdjacent(sa, sb);
+          else if (rule.type === 'together') violated = !isSameUnit(sa, sb);
+
+          if (violated) {
+            penalty += 1000;
+            totalViolations++;
+            if (collectDetails) {
+              violatedSeatIds.add(sa.id);
+              violatedSeatIds.add(sb.id);
+              violatedRuleIds.add(rule.id);
+              links.push({ a: sa, b: sb, type: rule.type });
+            }
+          }
+        } else {
+          const z = getSeatZoneFlags(sa);
+          let ok = true;
+          if (rule.type === 'front') ok = z.front;
+          else if (rule.type === 'back') ok = z.back;
+          else if (rule.type === 'window') ok = z.window;
+          else if (rule.type === 'hallway') ok = z.hallway;
+
+          if (!ok) {
+            penalty += 1000;
+            totalViolations++;
+            if (collectDetails) {
+              violatedSeatIds.add(sa.id);
+              violatedRuleIds.add(rule.id);
+            }
+          }
+        }
+      }
+
+      // 2) 전역 남녀 배치 옵션
+      if (state.globalOpts.genderMode !== 'any') {
+        const wantMixed = state.globalOpts.genderMode === 'mixed';
+        for (let i = 0; i < activeSeats.length; i++) {
+          const s1 = activeSeats[i];
+          const st1 = getStudentById(seatStudentMap.get(s1.id));
+          if (!st1) continue;
+          for (let j = i + 1; j < activeSeats.length; j++) {
+            const s2 = activeSeats[j];
+            if (!isSameUnit(s1, s2)) continue;
+            const st2 = getStudentById(seatStudentMap.get(s2.id));
+            if (!st2) continue;
+            const isSameGender = st1.gender === st2.gender;
+            if ((wantMixed && isSameGender) || (!wantMixed && !isSameGender)) {
+              penalty += state.layoutType === 'group' ? 40 : 120;
+            }
+          }
+        }
+      }
+
+      // 3) 이전 자리 · 이전 짝 피하기
+      if (state.globalOpts.avoidPrev) {
+        const prevPairs = new Set(state.prevPairSet || []);
+        for (let i = 0; i < activeSeats.length; i++) {
+          const s1 = activeSeats[i];
+          const id1 = seatStudentMap.get(s1.id);
+          if (!id1) continue;
+          if (state.prevSeatMap && state.prevSeatMap[id1] === s1.id) penalty += 150;
+          for (let j = i + 1; j < activeSeats.length; j++) {
+            const s2 = activeSeats[j];
+            const id2 = seatStudentMap.get(s2.id);
+            if (!id2 || !isSameUnit(s1, s2)) continue;
+            const key = [id1, id2].sort().join('|');
+            if (prevPairs.has(key)) penalty += 90;
+          }
+        }
+      }
+
+      return { penalty, violatedSeatIds, violatedRuleIds, links, totalViolations };
+    }
+
+    function snapshotCurrentAsPrevious() {
+      const seatMap = {};
+      const pairSet = [];
+      const active = state.seats.filter(s => !s.disabled);
+      active.forEach(s => {
+        if (s.studentId) seatMap[s.studentId] = s.id;
+      });
+      for (let i = 0; i < active.length; i++) {
+        for (let j = i + 1; j < active.length; j++) {
+          if (active[i].studentId && active[j].studentId && isSameUnit(active[i], active[j])) {
+            pairSet.push([active[i].studentId, active[j].studentId].sort().join('|'));
+          }
+        }
+      }
+      state.prevSeatMap = seatMap;
+      state.prevPairSet = pairSet;
+    }
+
+    function shuffleArr(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function solveSmartSeating() {
+      const activeSeats = state.seats.filter(s => !s.disabled);
+      const lockedSeats = activeSeats.filter(s => s.locked && s.studentId && getStudentById(s.studentId));
+      const lockedStuIds = new Set(lockedSeats.map(s => s.studentId));
+      const openSeats = activeSeats.filter(s => !(s.locked && s.studentId && getStudentById(s.studentId)));
+      const freeStudents = state.students.filter(st => !lockedStuIds.has(st.id));
+
+      if (openSeats.length === 0) return null;
+
+      let bestMap = null;
+      let bestScore = Infinity;
+      const RESTARTS = 14;
+      const ITERS = 360;
+
+      for (let r = 0; r < RESTARTS; r++) {
+        const candStudents = shuffleArr(freeStudents);
+        const curMap = new Map();
+        lockedSeats.forEach(s => curMap.set(s.id, s.studentId));
+        openSeats.forEach((s, idx) => {
+          curMap.set(s.id, candStudents[idx] ? candStudents[idx].id : null);
+        });
+
+        let curScore = evaluateAssignment(curMap).penalty;
+        for (let it = 0; it < ITERS && curScore > 0; it++) {
+          const i = Math.floor(Math.random() * openSeats.length);
+          const j = Math.floor(Math.random() * openSeats.length);
+          if (i === j) continue;
+          const sidA = openSeats[i].id, sidB = openSeats[j].id;
+          const va = curMap.get(sidA), vb = curMap.get(sidB);
+          if (!va && !vb) continue;
+
+          curMap.set(sidA, vb);
+          curMap.set(sidB, va);
+          const newScore = evaluateAssignment(curMap).penalty;
+
+          const temp = Math.max(1, 200 * (1 - it / ITERS));
+          if (newScore <= curScore || Math.random() < Math.exp((curScore - newScore) / temp)) {
+            curScore = newScore;
+          } else {
+            curMap.set(sidA, va);
+            curMap.set(sidB, vb);
+          }
+        }
+
+        if (curScore < bestScore) {
+          bestScore = curScore;
+          bestMap = new Map(curMap);
+          if (bestScore === 0 && r >= 2) break;
+        }
+      }
+
+      return { map: bestMap, score: bestScore };
+    }
+
+    function runSmartPlacement(withAnimation = false) {
+      if (isShufflingAnim) return;
+      pushUndo();
+      snapshotCurrentAsPrevious();
+
+      const solved = solveSmartSeating();
+      if (!solved || !solved.map) {
+        showToast('배치할 빈 책상이 없습니다.');
+        return;
+      }
+
+      const applyFinal = () => {
+        state.seats.forEach(s => {
+          if (s.disabled) return;
+          if (solved.map.has(s.id)) s.studentId = solved.map.get(s.id);
+        });
+        saveState();
+        renderAll();
+        Sound.done();
+        const viol = lastViolationResult.totalViolations;
+        if (viol === 0) {
+          showToast(state.rules.length > 0 ? '🎉 모든 규칙을 100% 충족해 배치했어요!' : '🎲 자리를 새롭게 섞어 배치했어요!');
+        } else {
+          showToast(`⚠️ 일부 규칙(${viol}건)이 겹쳐 최선의 자리를 배치했어요.`);
+        }
+      };
+
+      if (!withAnimation) {
+        applyFinal();
+        return;
+      }
+
+      isShufflingAnim = true;
+      let ticks = 0;
+      const totalTicks = 8;
+      const openSeats = state.seats.filter(s => !s.disabled && !s.locked);
+      const timer = setInterval(() => {
+        ticks++;
+        Sound.click();
+        const randIds = shuffleArr(state.students.map(s => s.id));
+        openSeats.forEach((s, i) => { s.studentId = randIds[i] || null; });
+        renderClassroomBoard();
+        if (ticks >= totalTicks) {
+          clearInterval(timer);
+          isShufflingAnim = false;
+          applyFinal();
+          document.querySelectorAll('.desk-node').forEach(el => {
+            el.classList.add('desk-reveal-pop');
+            setTimeout(() => el.classList.remove('desk-reveal-pop'), 350);
+          });
+        }
+      }, 110);
+    }
+
+    function parseNaturalLanguageRule(text) {
+      const raw = String(text || '').trim();
+      if (!raw) return { ok: false, msg: '규칙 내용을 입력해 주세요!' };
+
+      // 전역 옵션 자연어 감지
+      if (/남녀\s*혼합|남녀\s*섞|혼성/.test(raw)) {
+        state.globalOpts.genderMode = 'mixed';
+        saveState(); renderAll();
+        return { ok: true, msg: '✅ 전역 옵션: [남녀 혼합]으로 설정했어요!' };
+      }
+      if (/동성/.test(raw)) {
+        state.globalOpts.genderMode = 'same';
+        saveState(); renderAll();
+        return { ok: true, msg: '✅ 전역 옵션: [동성끼리]로 설정했어요!' };
+      }
+      if (/이전\s*(자리|짝)\s*(피하|제외|안)/.test(raw)) {
+        state.globalOpts.avoidPrev = true;
+        saveState(); renderAll();
+        return { ok: true, msg: '✅ 전역 옵션: [이전 자리·짝 피하기]를 켰어요!' };
+      }
+
+      // 명단에서 이름이 포함된 학생 모두 찾기
+      const matched = state.students
+        .filter(st => raw.includes(st.name))
+        .sort((a, b) => raw.indexOf(a.name) - raw.indexOf(b.name));
+
+      if (matched.length === 0) {
+        return { ok: false, msg: '명단에 있는 학생 이름을 함께 입력해 주세요!' };
+      }
+
+      if (matched.length >= 2) {
+        let type = 'apart_group';
+        if (/붙|같이|함께|짝|같은\s*모둠/.test(raw)) type = 'together';
+        else if (/대각|상하좌우|근처|주변|멀리/.test(raw)) type = 'apart_adj';
+        else if (/떨|분리|따로|떼|피/.test(raw)) type = 'apart_group';
+
+        state.rules.push({
+          id: `rule_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          type,
+          stuA: matched[0].id,
+          stuB: matched[1].id
+        });
+        saveState(); renderAll();
+        Sound.click();
+        return { ok: true, msg: `✅ [${matched[0].name}·${matched[1].name}] ${RULE_LABELS[type]} 규칙 등록!` };
+      }
+
+      // 단일 학생 구역 규칙
+      let zoneType = null;
+      if (/앞|칠판|시력/.test(raw)) zoneType = 'front';
+      else if (/뒤|뒷/.test(raw)) zoneType = 'back';
+      else if (/창가|창문/.test(raw)) zoneType = 'window';
+      else if (/복도/.test(raw)) zoneType = 'hallway';
+
+      if (!zoneType) {
+        return { ok: false, msg: `'앞자리/뒷자리/창가/복도' 또는 친구 이름을 하나 더 적어주세요!` };
+      }
+
+      state.rules.push({
+        id: `rule_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: zoneType,
+        stuA: matched[0].id,
+        stuB: null
+      });
+      saveState(); renderAll();
+      Sound.click();
+      return { ok: true, msg: `✅ [${matched[0].name}] ${RULE_LABELS[zoneType]} 규칙 등록!` };
+    }
+
+    /***********************************************************
+     * 6. 보드 스케일링 · 렌더링
+     ***********************************************************/
+    function fitBoardViewport() {
+      const outer = document.getElementById('board-stage-outer');
+      const board = document.getElementById('classroom-board');
+      if (!outer || !board) return;
+      const availW = Math.max(280, outer.clientWidth - 16);
+      const availH = Math.max(220, outer.clientHeight - 16);
+      const scale = Math.min(availW / BOARD_W, availH / BOARD_H, 1.15);
+      currentBoardScale = Math.max(0.32, scale);
+      board.style.transform = `scale(${currentBoardScale})`;
+    }
+
+    function renderClassroomBoard() {
+      const board = document.getElementById('classroom-board');
+      const seatsLayer = document.getElementById('seats-layer');
+      const zonesLayer = document.getElementById('group-zones-layer');
+      const svgLayer = document.getElementById('violations-svg-layer');
+      if (!board || !seatsLayer || !zonesLayer || !svgLayer) return;
+
+      board.classList.toggle('is-teacher-view', !!state.viewFromTeacher);
+      board.classList.toggle('board-grid-bg', state.layoutType === 'free' && state.freeMode === 'move' && !state.revealMode);
+
+      // 상/하단 랜드마크 (칠판·교탁 vs 교실 뒷면)
+      const chalkHtml = `
+        <div class="flex flex-col items-center gap-1">
+          <div class="w-80 h-11 rounded-2xl bg-[#2D5A43] border-4 border-[#A67B5B] shadow-md flex items-center justify-center text-white font-title font-bold text-base tracking-widest">
+            칠 판
+          </div>
+          <div class="px-5 py-1 rounded-xl bg-[#D7B99B] border-2 border-[#9B7250] text-[11px] font-title font-bold text-[#4A3222] shadow-xs">
+            ${state.viewFromTeacher ? '🧑‍🏫 교탁 (선생님 자리)' : '교탁'}
+          </div>
+        </div>
+      `;
+      const chalkTeacherHtml = `
+        <div class="flex flex-col items-center gap-1">
+          <div class="px-5 py-1 rounded-xl bg-[#D7B99B] border-2 border-[#9B7250] text-[11px] font-title font-bold text-[#4A3222] shadow-xs">
+            🧑‍🏫 교탁 (선생님 자리)
+          </div>
+          <div class="w-80 h-11 rounded-2xl bg-[#2D5A43] border-4 border-[#A67B5B] shadow-md flex items-center justify-center text-white font-title font-bold text-base tracking-widest">
+            칠 판
+          </div>
+        </div>
+      `;
+      const backWallHtml = `
+        <div class="px-6 py-1 rounded-full bg-[#F3ECE2] border border-[#DFD2C2] text-xs font-bold text-inkSoft tracking-widest">
+          교실 뒷면 (맨 뒷줄)
+        </div>
+      `;
+
+      document.getElementById('board-top-landmark').innerHTML = state.viewFromTeacher ? backWallHtml : chalkHtml;
+      document.getElementById('board-bottom-landmark').innerHTML = state.viewFromTeacher ? chalkTeacherHtml : backWallHtml;
+
+      // 좌/우 창가·복도 라벨
+      const leftIsWindow = state.viewFromTeacher ? state.windowSide === 'right' : state.windowSide === 'left';
+      const sideBadge = (isWin) => isWin
+        ? `<div class="bg-[#E0F2FE] border border-[#7DD3FC] text-[#0369A1] font-title font-bold text-xs px-2 py-3 rounded-xl shadow-xs [writing-mode:vertical-rl]">🪟 창가</div>`
+        : `<div class="bg-[#F5EFE6] border border-[#D9CCBC] text-inkSoft font-title font-bold text-xs px-2 py-3 rounded-xl shadow-xs [writing-mode:vertical-rl]">🚪 복도</div>`;
+      document.getElementById('board-left-side-label').innerHTML = sideBadge(leftIsWindow);
+      document.getElementById('board-right-side-label').innerHTML = sideBadge(!leftIsWindow);
+
+      // 현재 배치 규칙 위반 평가
+      const curMap = new Map();
+      state.seats.forEach(s => { if (!s.disabled && s.studentId) curMap.set(s.id, s.studentId); });
+      lastViolationResult = evaluateAssignment(curMap, true);
+
+      // 모둠 가이드 박스
+      zonesLayer.innerHTML = '';
+      if (state.layoutType === 'group') {
+        const groups = new Map();
+        state.seats.forEach(s => {
+          if (s.groupIdx === null) return;
+          if (!groups.has(s.groupIdx)) groups.set(s.groupIdx, []);
+          groups.get(s.groupIdx).push(s);
+        });
+        groups.forEach((list, gIdx) => {
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          list.forEach(s => {
+            const vc = toViewCoord(s.x, s.y);
+            minX = Math.min(minX, vc.x - s.w / 2);
+            maxX = Math.max(maxX, vc.x + s.w / 2);
+            minY = Math.min(minY, vc.y - s.h / 2);
+            maxY = Math.max(maxY, vc.y + s.h / 2);
+          });
+          const box = document.createElement('div');
+          box.className = 'group-zone-box flex items-start justify-center';
+          box.style.left = `${minX - 10}px`;
+          box.style.top = `${minY - 26}px`;
+          box.style.width = `${(maxX - minX) + 20}px`;
+          box.style.height = `${(maxY - minY) + 36}px`;
+          box.innerHTML = `<span class="font-title font-bold text-[11px] text-[#8F653E] bg-white/95 border border-[#DEC9B0] rounded-full px-2.5 py-0.5 -mt-3.5 shadow-xs whitespace-nowrap">${gIdx + 1}모둠</span>`;
+          zonesLayer.appendChild(box);
+        });
+      }
+
+      // 책상 카드 렌더링
+      seatsLayer.innerHTML = '';
+      const isDeskMoveMode = state.layoutType === 'free' && state.freeMode === 'move' && !state.revealMode;
+      const showViolations = !state.revealMode;
+
+      state.seats.forEach(seat => {
+        const stu = seat.studentId ? getStudentById(seat.studentId) : null;
+        const vc = toViewCoord(seat.x, seat.y);
+        const isViolated = showViolations && lastViolationResult.violatedSeatIds.has(seat.id);
+        const isSelected = selectedSeatId === seat.id;
+
+        let bgClass = 'bg-white';
+        let borderClass = 'border-[#DECBB5]';
+        if (seat.disabled) {
+          bgClass = 'bg-[#F3EFE9]';
+          borderClass = 'border-[#C7BBB0]';
+        } else if (stu) {
+          if (stu.gender === 'M') {
+            bgClass = 'bg-[#EFF6FF]';
+            borderClass = 'border-[#93C5FD]';
+          } else {
+            bgClass = 'bg-[#FDF2F8]';
+            borderClass = 'border-[#F9A8D4]';
+          }
+        }
+
+        const el = document.createElement('div');
+        el.dataset.seatId = seat.id;
+        el.className = `desk-node rounded-2xl border-2 shadow-sm flex flex-col items-center justify-center p-1 ${bgClass} ${borderClass} ${seat.disabled ? 'is-disabled' : ''} ${isViolated ? 'is-violated' : ''} ${isSelected ? 'is-selected' : ''} ${isDeskMoveMode ? 'cursor-grab' : 'cursor-pointer'}`;
+        el.style.width = `${seat.w || 92}px`;
+        el.style.height = `${seat.h || 62}px`;
+        el.style.left = `${vc.x}px`;
+        el.style.top = `${vc.y}px`;
+        el.style.transform = `translate(-50%, -50%) rotate(${seat.rot || 0}deg)`;
+
+        const fontSize = (seat.w || 92) < 76 ? 'text-[13px]' : (seat.h || 62) < 56 ? 'text-sm' : 'text-[16px]';
+
+        el.innerHTML = `
+          ${seat.locked && !state.revealMode ? `<span class="absolute -top-2 -right-2 text-[11px] bg-amber-400 text-white rounded-full w-5 h-5 flex items-center justify-center shadow">🔒</span>` : ''}
+          ${isViolated ? `<span class="absolute -top-2 -left-2 text-[11px] bg-red-500 text-white font-bold rounded-full w-5 h-5 flex items-center justify-center shadow">!</span>` : ''}
+          ${seat.disabled
+            ? `<span class="text-[10px] font-bold text-inkSoft">비활성</span>`
+            : stu
+              ? `<div class="font-title font-bold ${fontSize} text-ink truncate max-w-full px-1 leading-tight">${escapeHtml(stu.name)}</div>
+                 <span class="text-[9px] font-bold ${stu.gender === 'M' ? 'text-[#2563EB]' : 'text-[#DB2777]'} opacity-80">${stu.gender === 'M' ? '남' : '여'}</span>`
+              : `<span class="text-[10px] font-bold text-[#B3A192]">빈자리</span>`
+          }
+        `;
+
+        // 우클릭으로 고정석 토글
+        el.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          if (state.revealMode || seat.disabled) return;
+          pushUndo();
+          seat.locked = !seat.locked;
+          Sound.click();
+          saveState();
+          renderClassroomBoard();
+          showToast(seat.locked ? '🔒 고정석으로 잠갔어요!' : '🔓 고정을 풀었어요!');
+        });
+
+        bindSeatPointerEvents(el, seat, isDeskMoveMode);
+        seatsLayer.appendChild(el);
+      });
+
+      // 규칙 위반 연결선 SVG
+      svgLayer.innerHTML = '';
+      if (showViolations && lastViolationResult.links.length > 0) {
+        const ns = 'http://www.w3.org/2000/svg';
+        lastViolationResult.links.forEach(lk => {
+          const va = toViewCoord(lk.a.x, lk.a.y);
+          const vb = toViewCoord(lk.b.x, lk.b.y);
+          const line = document.createElementNS(ns, 'line');
+          line.setAttribute('x1', va.x);
+          line.setAttribute('y1', va.y);
+          line.setAttribute('x2', vb.x);
+          line.setAttribute('y2', vb.y);
+          line.setAttribute('stroke', lk.type === 'together' ? '#2563EB' : '#EF4444');
+          line.setAttribute('stroke-width', '3');
+          line.setAttribute('stroke-dasharray', '7 5');
+          line.setAttribute('opacity', '0.82');
+          svgLayer.appendChild(line);
+        });
+      }
+
+      updateFreeDeskInspector();
+      updateStatusBadges();
+    }
+
+    // 드래그 자리 교환 / 자유대형 책상 이동
+    function bindSeatPointerEvents(el, seat, isDeskMoveMode) {
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || state.revealMode) return;
+        e.stopPropagation();
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origX = seat.x;
+        const origY = seat.y;
+        let moved = false;
+
+        if (isDeskMoveMode) {
+          selectedSeatId = seat.id;
+          el.classList.add('is-dragging');
+          el.setPointerCapture(e.pointerId);
+
+          const onMove = (ev) => {
+            const dx = (ev.clientX - startX) / currentBoardScale;
+            const dy = (ev.clientY - startY) / currentBoardScale;
+            if (Math.hypot(dx, dy) > 4) moved = true;
+            const sign = state.viewFromTeacher ? -1 : 1;
+            let nx = origX + dx * sign;
+            let ny = origY + dy * sign;
+            if (state.snapGrid) {
+              nx = Math.round(nx / 20) * 20;
+              ny = Math.round(ny / 20) * 20;
+            }
+            seat.x = Math.max(70, Math.min(BOARD_W - 70, nx));
+            seat.y = Math.max(125, Math.min(BOARD_H - 95, ny));
+            const vc = toViewCoord(seat.x, seat.y);
+            el.style.left = `${vc.x}px`;
+            el.style.top = `${vc.y}px`;
+          };
+
+          const onUp = (ev) => {
+            el.classList.remove('is-dragging');
+            el.removeEventListener('pointermove', onMove);
+            el.removeEventListener('pointerup', onUp);
+            try { el.releasePointerCapture(ev.pointerId); } catch (err) {}
+            if (moved) {
+              pushUndo();
+              saveState();
+            }
+            renderClassroomBoard();
+          };
+
+          el.addEventListener('pointermove', onMove);
+          el.addEventListener('pointerup', onUp);
+          return;
+        }
+
+        // 일반 모드: 클릭 또는 드래그로 자리 맞바꾸기
+        if (seat.disabled) return;
+        el.setPointerCapture(e.pointerId);
+        let hoverTargetEl = null;
+
+        const onMove = (ev) => {
+          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
+            moved = true;
+            el.classList.add('is-dragging');
+            const under = document.elementsFromPoint(ev.clientX, ev.clientY);
+            const target = under.find(n => n.classList && n.classList.contains('desk-node') && n !== el && n.dataset.seatId);
+            if (hoverTargetEl && hoverTargetEl !== target) hoverTargetEl.classList.remove('is-drop-target');
+            if (target) {
+              const tSeat = getSeatById(target.dataset.seatId);
+              if (tSeat && !tSeat.disabled) {
+                target.classList.add('is-drop-target');
+                hoverTargetEl = target;
+              }
+            } else {
+              hoverTargetEl = null;
+            }
+          }
+        };
+
+        const onUp = (ev) => {
+          el.classList.remove('is-dragging');
+          if (hoverTargetEl) hoverTargetEl.classList.remove('is-drop-target');
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          try { el.releasePointerCapture(ev.pointerId); } catch (err) {}
+
+          if (moved && hoverTargetEl) {
+            const targetSeat = getSeatById(hoverTargetEl.dataset.seatId);
+            if (targetSeat && !targetSeat.disabled && targetSeat.id !== seat.id) {
+              swapSeats(seat, targetSeat);
+            }
+            return;
+          }
+
+          // 클릭으로 자리 선택 / 맞바꾸기
+          if (!selectedSeatId) {
+            selectedSeatId = seat.id;
+            Sound.click();
+            renderClassroomBoard();
+          } else if (selectedSeatId === seat.id) {
+            selectedSeatId = null;
+            renderClassroomBoard();
+          } else {
+            const prevSeat = getSeatById(selectedSeatId);
+            selectedSeatId = null;
+            if (prevSeat && !prevSeat.disabled) swapSeats(prevSeat, seat);
+            else renderClassroomBoard();
+          }
+        };
+
+        el.addEventListener('pointermove', onMove);
+        el.addEventListener('pointerup', onUp);
+      });
+    }
+
+    function swapSeats(a, b) {
+      pushUndo();
+      const tmp = a.studentId;
+      a.studentId = b.studentId;
+      b.studentId = tmp;
+      selectedSeatId = null;
+      Sound.swap();
+      saveState();
+      renderAll();
+    }
+
+    function updateFreeDeskInspector() {
+      const bar = document.getElementById('free-desk-inspector');
+      if (!bar) return;
+      const show = state.layoutType === 'free' && state.freeMode === 'move' && !state.revealMode && selectedSeatId;
+      bar.classList.toggle('hidden', !show);
+      bar.classList.toggle('flex', show);
+      if (show) {
+        const s = getSeatById(selectedSeatId);
+        const stu = s && s.studentId ? getStudentById(s.studentId) : null;
+        document.getElementById('inspector-seat-label').textContent = s ? `${s.label}${stu ? ` (${stu.name})` : ''} · ${s.rot || 0}°` : '-';
+      }
+    }
+
+    function updateStatusBadges() {
+      const activeSeats = state.seats.filter(s => !s.disabled).length;
+      const stuCount = state.students.length;
+      const badge = document.getElementById('header-count-badge');
+      if (badge) badge.textContent = `${stuCount}명 / ${activeSeats}석`;
+
+      const layoutName = state.layoutType === 'row' ? '일자대형' : state.layoutType === 'group' ? '모둠대형' : '자유대형';
+      const dirName = state.viewFromTeacher ? '선생님 방향(교탁 아래)' : '학생 방향(칠판 위)';
+      const viol = lastViolationResult.totalViolations;
+      const subEl = document.getElementById('header-sub-status');
+      if (subEl) {
+        subEl.textContent = `${layoutName} · ${dirName} · 규칙 ${state.rules.length}건 (${viol === 0 ? '모두 충족' : `${viol}건 조정 필요`})`;
+      }
+
+      const pill = document.getElementById('rule-status-pill');
+      if (pill) {
+        if (viol === 0) {
+          pill.className = 'flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857]';
+          pill.innerHTML = `<span>✅</span><span>적용 규칙 ${state.rules.length}건 · 모두 충족</span>`;
+        } else {
+          pill.className = 'flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#FEF2F2] border border-[#FCA5A5] text-[#B91C1C]';
+          pill.innerHTML = `<span>⚠️</span><span>규칙 위반 ${viol}건 (재배치 권장)</span>`;
+        }
+      }
+
+      const ovBanner = document.getElementById('seat-overflow-banner');
+      if (ovBanner) {
+        const isShort = stuCount > activeSeats;
+        ovBanner.classList.toggle('hidden', !isShort);
+        ovBanner.classList.toggle('flex', isShort);
+        if (isShort) {
+          document.getElementById('seat-overflow-text').textContent = `⚠️ 학생 ${stuCount}명보다 책상(${activeSeats}석)이 ${stuCount - activeSeats}개 부족해요!`;
+        }
+      }
+    }
+
+    /***********************************************************
+     * 7. 컨트롤 바 · 사이드바 UI 렌더링
+     ***********************************************************/
+    function renderLayoutOptionsBar() {
+      const bar = document.getElementById('layout-options-controls');
+      const tip = document.getElementById('layout-tip-text');
+      if (!bar || !tip) return;
+
+      document.querySelectorAll('.layout-tab-btn').forEach(btn => {
+        const active = btn.dataset.layout === state.layoutType;
+        btn.className = active
+          ? 'layout-tab-btn px-3 sm:px-4 py-1.5 rounded-xl font-title font-bold text-xs sm:text-sm cursor-pointer bg-[#F59E0B] text-white shadow-xs'
+          : 'layout-tab-btn px-3 sm:px-4 py-1.5 rounded-xl font-title font-bold text-xs sm:text-sm cursor-pointer text-inkSoft hover:bg-[#FAF6F0]';
+      });
+
+      if (state.layoutType === 'row') {
+        bar.innerHTML = `
+          <label class="flex items-center gap-1 bg-[#F7F1E8] border border-[#E6DACB] rounded-xl px-2 py-1">
+            <span class="text-inkSoft">가로</span>
+            <input id="row-cols-input" type="number" min="1" max="10" value="${state.rowConfig.cols}" class="w-10 text-center bg-white border border-[#DFD2C2] rounded-lg py-0.5 font-title text-ink" />
+          </label>
+          <label class="flex items-center gap-1 bg-[#F7F1E8] border border-[#E6DACB] rounded-xl px-2 py-1">
+            <span class="text-inkSoft">세로</span>
+            <input id="row-rows-input" type="number" min="1" max="8" value="${state.rowConfig.rows}" class="w-10 text-center bg-white border border-[#DFD2C2] rounded-lg py-0.5 font-title text-ink" />
+          </label>
+          <button id="toggle-pair-gap-btn" type="button" class="btn-soft rounded-xl px-2.5 py-1 border cursor-pointer ${state.rowConfig.pairGap ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]' : 'bg-white border-[#E6DACB] text-inkSoft'}">
+            ${state.rowConfig.pairGap ? '👥 2인 짝꿍 분단' : '🪑 1인 개별 일자'}
+          </button>
+        `;
+        document.getElementById('row-cols-input').addEventListener('change', (e) => {
+          pushUndo();
+          state.rowConfig.cols = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 6));
+          state.seats = generateLayoutSeats('row', state.students.map(s => s.id));
+          saveState(); renderAll();
+        });
+        document.getElementById('row-rows-input').addEventListener('change', (e) => {
+          pushUndo();
+          state.rowConfig.rows = Math.max(1, Math.min(8, parseInt(e.target.value, 10) || 4));
+          state.seats = generateLayoutSeats('row', state.students.map(s => s.id));
+          saveState(); renderAll();
+        });
+        document.getElementById('toggle-pair-gap-btn').addEventListener('click', () => {
+          pushUndo();
+          state.rowConfig.pairGap = !state.rowConfig.pairGap;
+          state.seats = generateLayoutSeats('row', state.students.map(s => s.id));
+          saveState(); renderAll();
+        });
+        tip.innerHTML = '💡 책상을 <strong>드래그</strong>하거나 <strong>클릭</strong>해 서로 바꾸세요! (우클릭 = 고정석 🔒)';
+      } else if (state.layoutType === 'group') {
+        bar.innerHTML = `
+          <label class="flex items-center gap-1 bg-[#F7F1E8] border border-[#E6DACB] rounded-xl px-2 py-1">
+            <span class="text-inkSoft">모둠 수</span>
+            <input id="grp-count-input" type="number" min="2" max="12" value="${state.groupConfig.groupCount}" class="w-10 text-center bg-white border border-[#DFD2C2] rounded-lg py-0.5 font-title text-ink" />
+          </label>
+          <label class="flex items-center gap-1 bg-[#F7F1E8] border border-[#E6DACB] rounded-xl px-2 py-1">
+            <span class="text-inkSoft">모둠당</span>
+            <input id="grp-size-input" type="number" min="2" max="8" value="${state.groupConfig.seatsPerGroup}" class="w-10 text-center bg-white border border-[#DFD2C2] rounded-lg py-0.5 font-title text-ink" />
+          </label>
+          <label class="flex items-center gap-1 bg-[#F7F1E8] border border-[#E6DACB] rounded-xl px-2 py-1">
+            <span class="text-inkSoft">한 줄</span>
+            <input id="grp-cols-input" type="number" min="1" max="6" value="${state.groupConfig.groupCols}" class="w-9 text-center bg-white border border-[#DFD2C2] rounded-lg py-0.5 font-title text-ink" />
+          </label>
+        `;
+        document.getElementById('grp-count-input').addEventListener('change', (e) => {
+          pushUndo();
+          state.groupConfig.groupCount = Math.max(2, Math.min(12, parseInt(e.target.value, 10) || 6));
+          state.seats = generateLayoutSeats('group', state.students.map(s => s.id));
+          saveState(); renderAll();
+        });
+        document.getElementById('grp-size-input').addEventListener('change', (e) => {
+          pushUndo();
+          state.groupConfig.seatsPerGroup = Math.max(2, Math.min(8, parseInt(e.target.value, 10) || 4));
+          state.seats = generateLayoutSeats('group', state.students.map(s => s.id));
+          saveState(); renderAll();
+        });
+        document.getElementById('grp-cols-input').addEventListener('change', (e) => {
+          pushUndo();
+          state.groupConfig.groupCols = Math.max(1, Math.min(6, parseInt(e.target.value, 10) || 3));
+          state.seats = generateLayoutSeats('group', state.students.map(s => s.id));
+          saveState(); renderAll();
+        });
+        tip.innerHTML = '💡 학생 카드를 <strong>드래그</strong>하거나 <strong>클릭</strong>해 서로 자리를 바꿀 수 있어요! (우클릭 = 고정석 🔒)';
+      } else {
+        bar.innerHTML = `
+          <div class="inline-flex bg-[#F7F1E8] p-0.5 rounded-xl border border-[#E6DACB]">
+            <button id="free-mode-swap" type="button" class="px-2.5 py-1 rounded-lg cursor-pointer ${state.freeMode === 'swap' ? 'bg-white text-ink shadow-xs' : 'text-inkSoft'}">🔄 자리 바꾸기</button>
+            <button id="free-mode-move" type="button" class="px-2.5 py-1 rounded-lg cursor-pointer ${state.freeMode === 'move' ? 'bg-[#3B82F6] text-white shadow-xs' : 'text-inkSoft'}">✋ 책상 이동</button>
+          </div>
+          <button id="free-add-desk-btn" type="button" class="btn-soft bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] rounded-xl px-2.5 py-1 cursor-pointer">+ 책상</button>
+          <button id="free-snap-btn" type="button" class="btn-soft rounded-xl px-2 py-1 border cursor-pointer ${state.snapGrid ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]' : 'bg-white border-[#E6DACB] text-inkSoft'}">격자 ${state.snapGrid ? 'ON' : 'OFF'}</button>
+          <button type="button" data-fpreset="u" class="free-preset-btn bg-white border border-[#E6DACB] rounded-xl px-2 py-1 cursor-pointer hover:bg-[#FAF6F0]">U자</button>
+          <button type="button" data-fpreset="circle" class="free-preset-btn bg-white border border-[#E6DACB] rounded-xl px-2 py-1 cursor-pointer hover:bg-[#FAF6F0]">원형</button>
+          <button type="button" data-fpreset="semi" class="free-preset-btn bg-white border border-[#E6DACB] rounded-xl px-2 py-1 cursor-pointer hover:bg-[#FAF6F0]">반원</button>
+        `;
+        document.getElementById('free-mode-swap').addEventListener('click', () => { state.freeMode = 'swap'; selectedSeatId = null; saveState(); renderAll(); });
+        document.getElementById('free-mode-move').addEventListener('click', () => { state.freeMode = 'move'; selectedSeatId = null; saveState(); renderAll(); });
+        document.getElementById('free-snap-btn').addEventListener('click', () => { state.snapGrid = !state.snapGrid; saveState(); renderAll(); });
+        document.getElementById('free-add-desk-btn').addEventListener('click', () => {
+          pushUndo();
+          const n = state.seats.length + 1;
+          state.seats.push({
+            id: `seat_${Date.now()}`,
+            label: `자유-${n}`,
+            x: Math.round(BOARD_W / 2 + (Math.random() - 0.5) * 80),
+            y: Math.round(BOARD_H / 2 + (Math.random() - 0.5) * 60),
+            w: 80, h: 54, rot: 0, row: 3, col: 3,
+            pairId: null, groupIdx: null, studentId: null, locked: false, disabled: false
+          });
+          Sound.click(); saveState(); renderAll();
+          showToast('🪑 새 책상을 가운데에 추가했어요!');
+        });
+        bar.querySelectorAll('.free-preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            pushUndo();
+            state.seats = generateLayoutSeats('free', state.students.map(s => s.id), btn.dataset.fpreset);
+            selectedSeatId = null;
+            Sound.click(); saveState(); renderAll();
+            showToast(`✨ ${btn.textContent} 대형으로 배치했어요!`);
+          });
+        });
+        tip.innerHTML = state.freeMode === 'move'
+          ? '✋ 책상을 드래그해 자유롭게 옮기고, 클릭하면 <strong>회전·삭제</strong>할 수 있어요!'
+          : '💡 학생 카드를 <strong>드래그·클릭</strong>해 서로 자리를 바꿔보세요!';
+      }
+    }
+
+    function renderRulesSidebar() {
+      document.getElementById('tab-rule-count').textContent = String(state.rules.length);
+
+      const selA = document.getElementById('rule-stu-a');
+      const selB = document.getElementById('rule-stu-b');
+      const optsHtml = state.students.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${s.gender === 'M' ? '남' : '여'})</option>`).join('');
+      const prevA = selA.value, prevB = selB.value;
+      selA.innerHTML = optsHtml;
+      selB.innerHTML = optsHtml;
+      if (state.students.some(s => s.id === prevA)) selA.value = prevA;
+      if (state.students.some(s => s.id === prevB)) selB.value = prevB;
+      else if (state.students.length > 1) selB.selectedIndex = 1;
+
+      const rType = document.getElementById('rule-type-select').value;
+      selB.style.display = TWO_STUDENT_RULES.has(rType) ? '' : 'none';
+
+      // 전역 옵션 표시
+      document.querySelectorAll('.gender-opt-btn').forEach(btn => {
+        const active = btn.dataset.gmode === state.globalOpts.genderMode;
+        btn.className = active
+          ? 'gender-opt-btn py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]'
+          : 'gender-opt-btn py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer bg-white border-[#E3D5C5] text-inkSoft';
+      });
+      document.getElementById('avoid-prev-checkbox').checked = !!state.globalOpts.avoidPrev;
+
+      // 규칙 목록
+      const listEl = document.getElementById('rules-list');
+      if (state.rules.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-6 px-3 bg-[#FAF6F0] border-2 border-dashed border-[#E6DACB] rounded-2xl text-xs text-inkSoft">
+            아직 등록된 규칙이 없어요.<br />위에서 말로 입력하거나 직접 추가해 보세요!
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.rules.map(rule => {
+        const a = getStudentById(rule.stuA);
+        const b = rule.stuB ? getStudentById(rule.stuB) : null;
+        const isViol = lastViolationResult.violatedRuleIds.has(rule.id);
+        const label = b
+          ? `<strong>${escapeHtml(a ? a.name : '?')}</strong> · <strong>${escapeHtml(b.name)}</strong>`
+          : `<strong>${escapeHtml(a ? a.name : '?')}</strong>`;
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isViol ? 'bg-[#FEF2F2] border-[#FCA5A5]' : 'bg-white border-[#EAE0D3]'}">
+            <div class="min-w-0">
+              <div class="text-xs text-ink truncate">${label}</div>
+              <div class="text-[10px] font-bold ${isViol ? 'text-[#DC2626]' : 'text-[#059669]'}">
+                ${isViol ? '⚠️ 위반 중' : '✅ 충족'} · ${RULE_LABELS[rule.type] || rule.type}
+              </div>
+            </div>
+            <button type="button" data-del-rule="${rule.id}" class="w-6 h-6 rounded-full text-[#B0A093] hover:bg-[#FEE2E2] hover:text-[#DC2626] text-xs font-bold cursor-pointer shrink-0">✕</button>
+          </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('[data-del-rule]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.rules = state.rules.filter(r => r.id !== btn.dataset.delRule);
+          Sound.click(); saveState(); renderAll();
+        });
+      });
+    }
+
+    function renderStudentsSidebar() {
+      document.getElementById('tab-student-count').textContent = String(state.students.length);
+      const maleCnt = state.students.filter(s => s.gender === 'M').length;
+      const femaleCnt = state.students.length - maleCnt;
+      document.getElementById('student-gender-summary').textContent = `총 ${state.students.length}명 (남 ${maleCnt} · 여 ${femaleCnt})`;
+
+      const listEl = document.getElementById('students-list');
+      listEl.innerHTML = state.students.map((s, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-white border border-[#EAE0D3] rounded-xl px-2.5 py-1.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[10px] font-bold text-inkSoft w-5 text-right">${idx + 1}</span>
+            <span class="font-title font-bold text-sm text-ink truncate">${escapeHtml(s.name)}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-toggle-g="${s.id}" class="px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${s.gender === 'M' ? 'bg-[#EFF6FF] border-[#93C5FD] text-[#2563EB]' : 'bg-[#FDF2F8] border-[#F9A8D4] text-[#DB2777]'}">
+              ${s.gender === 'M' ? '남' : '여'}
+            </button>
+            <button type="button" data-del-stu="${s.id}" class="w-6 h-6 rounded-full text-[#B0A093] hover:bg-[#FEE2E2] hover:text-[#DC2626] text-xs font-bold cursor-pointer">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-toggle-g]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const st = getStudentById(btn.dataset.toggleG);
+          if (!st) return;
+          st.gender = st.gender === 'M' ? 'F' : 'M';
+          Sound.click(); saveState(); renderAll();
+        });
+      });
+
+      listEl.querySelectorAll('[data-del-stu]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delStu;
+          pushUndo();
+          state.students = state.students.filter(s => s.id !== id);
+          state.seats.forEach(s => { if (s.studentId === id) s.studentId = null; });
+          state.rules = state.rules.filter(r => r.stuA !== id && r.stuB !== id);
+          Sound.click(); saveState(); renderAll();
+        });
+      });
+    }
+
+    function renderSnapshotsSidebar() {
+      const list = document.getElementById('snapshots-list');
+      if (!list) return;
+      if (!state.snapshots || state.snapshots.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-6 px-3 bg-[#FAF6F0] border-2 border-dashed border-[#E6DACB] rounded-2xl text-xs text-inkSoft">
+            저장된 배치표가 없어요.<br />마음에 드는 배치를 저장해 두면 언제든 불러올 수 있어요!
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = state.snapshots.map(sn => `
+        <div class="bg-white border border-[#EAE0D3] rounded-2xl p-3 flex items-center justify-between gap-2 shadow-xs">
+          <div class="min-w-0">
+            <div class="font-title font-bold text-sm text-ink truncate">${escapeHtml(sn.title)}</div>
+            <div class="text-[10px] text-inkSoft">${escapeHtml(sn.date)} · ${sn.layoutType === 'row' ? '일자' : sn.layoutType === 'group' ? '모둠' : '자유'}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-sn-load="${sn.id}" class="btn-soft bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-[11px] font-bold px-2.5 py-1 rounded-lg cursor-pointer">불러오기</button>
+            <button type="button" data-sn-del="${sn.id}" class="w-6 h-6 rounded-full text-[#B0A093] hover:bg-[#FEE2E2] hover:text-[#DC2626] text-xs font-bold cursor-pointer">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-sn-load]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sn = state.snapshots.find(x => x.id === btn.dataset.snLoad);
+          if (!sn) return;
+          pushUndo();
+          state.layoutType = sn.layoutType;
+          state.rowConfig = { ...sn.rowConfig };
+          state.groupConfig = { ...sn.groupConfig };
+          state.seats = JSON.parse(JSON.stringify(sn.seats));
+          Sound.done(); saveState(); renderAll();
+          showToast(`🗂️ [${sn.title}] 배치표를 불러왔어요!`);
+        });
+      });
+
+      list.querySelectorAll('[data-sn-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.snapshots = state.snapshots.filter(x => x.id !== btn.dataset.snDel);
+          Sound.click(); saveState(); renderSnapshotsSidebar();
+        });
+      });
+    }
+
+    function renderAll() {
+      document.getElementById('class-title-text').textContent = state.classTitle;
+      document.getElementById('print-class-title').textContent = state.classTitle;
+      const now = new Date();
+      document.getElementById('print-meta-text').textContent =
+        `${now.getFullYear()}.${now.getMonth() + 1}.${now.getDate()} · ${state.viewFromTeacher ? '선생님 방향(교탁 아래)' : '학생 방향(칠판 위)'} · 총 ${state.students.length}명`;
+
+      // 방향 탭 & 상단 버튼 동기화
+      const stuTab = document.getElementById('dir-tab-student');
+      const teaTab = document.getElementById('dir-tab-teacher');
+      if (state.viewFromTeacher) {
+        stuTab.className = 'btn-soft rounded-xl px-3 py-1.5 font-title font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer bg-white border-2 border-transparent text-inkSoft';
+        teaTab.className = 'btn-soft rounded-xl px-3 py-1.5 font-title font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer bg-[#E8F4EE] border-2 border-[#2D5A43] text-[#1E5C3E]';
+        document.getElementById('view-toggle-label').textContent = '학생 시점';
+      } else {
+        stuTab.className = 'btn-soft rounded-xl px-3 py-1.5 font-title font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer bg-[#FFF3D6] border-2 border-[#F59E0B] text-[#78350F]';
+        teaTab.className = 'btn-soft rounded-xl px-3 py-1.5 font-title font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer bg-white border-2 border-transparent text-inkSoft';
+        document.getElementById('view-toggle-label').textContent = '선생님 시점';
+      }
+
+      document.body.classList.toggle('reveal-mode', !!state.revealMode);
+      document.getElementById('reveal-mode-label').textContent = state.revealMode ? '편집 복귀' : '공개 모드';
+      document.getElementById('sound-btn').textContent = Sound.muted ? '🔇' : '🔊';
+
+      renderLayoutOptionsBar();
+      renderRulesSidebar();
+      renderStudentsSidebar();
+      renderSnapshotsSidebar();
+      updateUndoButton();
+
+      requestAnimationFrame(() => {
+        fitBoardViewport();
+        renderClassroomBoard();
+      });
+    }
+
+    /***********************************************************
+     * 8. PNG 이미지 저장 (Canvas API)
+     ***********************************************************/
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r);
+      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r);
+      c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+    }
+
+    function exportBoardToPNG() {
+      try {
+        const scale = 2;
+        const padX = 40, headerH = 90, footerH = 40;
+        const cvs = document.createElement('canvas');
+        cvs.width = (BOARD_W + padX * 2) * scale;
+        cvs.height = (BOARD_H + headerH + footerH) * scale;
+        const g = cvs.getContext('2d');
+        g.scale(scale, scale);
+
+        g.fillStyle = '#FAF6F0';
+        g.fillRect(0, 0, BOARD_W + padX * 2, BOARD_H + headerH + footerH);
+
+        // 제목 & 방향 표시
+        g.fillStyle = '#3D2E27';
+        g.font = 'bold 30px "HakgyoansimDunggeunmiso", "Noto Sans KR", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(state.classTitle, (BOARD_W + padX * 2) / 2, 36);
+
+        const now = new Date();
+        const dirText = state.viewFromTeacher ? '선생님 방향 (교탁 아래)' : '학생 방향 (칠판 위)';
+        g.fillStyle = '#7A655C';
+        g.font = 'bold 14px "Noto Sans KR", sans-serif';
+        g.fillText(`${now.getFullYear()}.${now.getMonth() + 1}.${now.getDate()} · ${dirText} · 총 ${state.students.length}명`, (BOARD_W + padX * 2) / 2, 66);
+
+        const ox = padX, oy = headerH;
+        g.fillStyle = '#FFFFFF';
+        g.strokeStyle = state.viewFromTeacher ? '#2D5A43' : '#DFCCB4';
+        g.lineWidth = 5;
+        roundRect(g, ox, oy, BOARD_W, BOARD_H, 28);
+        g.fill();
+        g.stroke();
+
+        // 칠판 & 교탁
+        const chalkY = state.viewFromTeacher ? oy + BOARD_H - 64 : oy + 18;
+        const deskY = state.viewFromTeacher ? oy + BOARD_H - 94 : oy + 68;
+        g.fillStyle = '#2D5A43';
+        g.strokeStyle = '#A67B5B';
+        g.lineWidth = 4;
+        roundRect(g, ox + BOARD_W / 2 - 150, chalkY, 300, 44, 14);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#FFFFFF';
+        g.font = 'bold 20px "Noto Sans KR", sans-serif';
+        g.fillText('칠  판', ox + BOARD_W / 2, chalkY + 22);
+
+        g.fillStyle = '#D7B99B';
+        g.strokeStyle = '#9B7250';
+        g.lineWidth = 2;
+        roundRect(g, ox + BOARD_W / 2 - 70, deskY, 140, 24, 8);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#4A3222';
+        g.font = 'bold 12px "Noto Sans KR", sans-serif';
+        g.fillText('교탁 (선생님)', ox + BOARD_W / 2, deskY + 12);
+
+        // 창가/복도 표시
+        const leftIsWindow = state.viewFromTeacher ? state.windowSide === 'right' : state.windowSide === 'left';
+        g.fillStyle = '#73655D';
+        g.font = 'bold 20px "Noto Sans KR", sans-serif';
+        g.fillText(leftIsWindow ? '창가' : '복도', ox + 36, oy + BOARD_H / 2);
+        g.fillText(leftIsWindow ? '복도' : '창가', ox + BOARD_W - 36, oy + BOARD_H / 2);
+
+        // 모둠 박스
+        if (state.layoutType === 'group') {
+          const groups = new Map();
+          state.seats.forEach(s => {
+            if (s.groupIdx === null) return;
+            if (!groups.has(s.groupIdx)) groups.set(s.groupIdx, []);
+            groups.get(s.groupIdx).push(s);
+          });
+          groups.forEach((list, gIdx) => {
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            list.forEach(s => {
+              const vc = toViewCoord(s.x, s.y);
+              minX = Math.min(minX, vc.x - s.w / 2);
+              maxX = Math.max(maxX, vc.x + s.w / 2);
+              minY = Math.min(minY, vc.y - s.h / 2);
+              maxY = Math.max(maxY, vc.y + s.h / 2);
+            });
+            g.fillStyle = 'rgba(255, 248, 236, 0.9)';
+            g.strokeStyle = '#DEC9B0';
+            g.lineWidth = 2;
+            g.setLineDash([6, 4]);
+            roundRect(g, ox + minX - 10, oy + minY - 24, (maxX - minX) + 20, (maxY - minY) + 34, 20);
+            g.fill();
+            g.stroke();
+            g.setLineDash([]);
+            g.fillStyle = '#8F653E';
+            g.font = 'bold 12px "Noto Sans KR", sans-serif';
+            g.fillText(`${gIdx + 1}모둠`, ox + (minX + maxX) / 2, oy + minY - 12);
+          });
+        }
+
+        // 책상 그리기
+        state.seats.forEach(seat => {
+          const vc = toViewCoord(seat.x, seat.y);
+          const stu = seat.studentId ? getStudentById(seat.studentId) : null;
+          g.save();
+          g.translate(ox + vc.x, oy + vc.y);
+          g.rotate(((seat.rot || 0) * Math.PI) / 180);
+          g.fillStyle = seat.disabled ? '#F3EFE9' : stu ? (stu.gender === 'M' ? '#EFF6FF' : '#FDF2F8') : '#FFFFFF';
+          g.strokeStyle = seat.disabled ? '#C7BBB0' : stu ? (stu.gender === 'M' ? '#93C5FD' : '#F9A8D4') : '#DECBB5';
+          g.lineWidth = 2.5;
+          roundRect(g, -seat.w / 2, -seat.h / 2, seat.w, seat.h, 14);
+          g.fill();
+          g.stroke();
+
+          if (stu) {
+            g.fillStyle = '#3D2E27';
+            g.font = `bold ${seat.w < 76 ? 14 : 17}px "Noto Sans KR", sans-serif`;
+            g.fillText(stu.name, 0, 1);
+          } else {
+            g.fillStyle = '#B3A192';
+            g.font = 'bold 11px "Noto Sans KR", sans-serif';
+            g.fillText(seat.disabled ? '비활성' : '빈자리', 0, 0);
+          }
+          g.restore();
+        });
+
+        const a = document.createElement('a');
+        a.download = `${state.classTitle.replace(/\s+/g, '_')}.png`;
+        a.href = cvs.toDataURL('image/png');
+        a.click();
+        Sound.done();
+        showToast('🖼️ 고화질 자리 배치표 이미지를 저장했어요!');
+      } catch (e) {
+        showToast('이미지 저장 중 오류가 발생했어요.');
+      }
+    }
+
+    /***********************************************************
+     * 9. 토스트 & 공통 확인 모달
+     ***********************************************************/
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.classList.remove('opacity-0', 'translate-y-2');
+      box.classList.add('opacity-100', 'translate-y-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100', 'translate-y-0');
+        box.classList.add('opacity-0', 'translate-y-2');
+      }, 2400);
+    }
+
+    function openConfirmModal(title, desc, onOk) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-desc').textContent = desc;
+      pendingConfirmFn = onOk;
+      const m = document.getElementById('confirm-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const m = document.getElementById('confirm-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      pendingConfirmFn = null;
+    }
+
+    /***********************************************************
+     * 10. 이벤트 바인딩 & 부트스트랩
+     ***********************************************************/
+    function setSidebarTab(tab) {
+      activeSidebarTab = tab;
+      document.querySelectorAll('.sidebar-tab-btn').forEach(btn => {
+        const active = btn.dataset.stab === tab;
+        btn.className = active
+          ? 'sidebar-tab-btn py-2 rounded-xl font-title font-bold text-xs sm:text-sm bg-white text-[#B45309] shadow-xs cursor-pointer'
+          : 'sidebar-tab-btn py-2 rounded-xl font-title font-bold text-xs sm:text-sm text-inkSoft cursor-pointer';
+      });
+      ['rules', 'students', 'snapshots'].forEach(k => {
+        document.getElementById(`stab-panel-${k}`).classList.toggle('hidden', k !== tab);
+      });
+    }
+
+    function bindEvents() {
+      // 만들기 방향 탭
+      document.getElementById('dir-tab-student').addEventListener('click', () => {
+        state.viewFromTeacher = false;
+        Sound.click(); saveState(); renderAll();
+        showToast('🧑‍🎓 학생 방향(칠판 위)에서 만듭니다.');
+      });
+      document.getElementById('dir-tab-teacher').addEventListener('click', () => {
+        state.viewFromTeacher = true;
+        Sound.click(); saveState(); renderAll();
+        showToast('🧑‍🏫 선생님 방향(교탁 아래)에서 만듭니다.');
+      });
+
+      // 상단 유틸리티 버튼
+      document.getElementById('view-toggle-btn').addEventListener('click', () => {
+        state.viewFromTeacher = !state.viewFromTeacher;
+        Sound.click(); saveState(); renderAll();
+        showToast(state.viewFromTeacher ? '🧑‍🏫 선생님 방향(교탁 아래) 시점!' : '🧑‍🎓 학생 방향(칠판 위) 시점!');
+      });
+
+      document.getElementById('reveal-mode-btn').addEventListener('click', () => {
+        state.revealMode = !state.revealMode;
+        selectedSeatId = null;
+        Sound.click(); renderAll();
+        showToast(state.revealMode ? '📺 학생 공개 모드! 규칙이 숨겨졌어요.' : '편집 모드로 돌아왔어요.');
+      });
+
+      document.getElementById('undo-btn').addEventListener('click', performUndo);
+      document.getElementById('export-png-btn').addEventListener('click', exportBoardToPNG);
+      document.getElementById('print-btn').addEventListener('click', () => window.print());
+      document.getElementById('sound-btn').addEventListener('click', () => {
+        Sound.muted = !Sound.muted;
+        state.muted = Sound.muted;
+        saveState(); renderAll();
+        if (!Sound.muted) Sound.click();
+      });
+
+      // 대형 전환 탭
+      document.querySelectorAll('.layout-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.layout;
+          if (next === state.layoutType) return;
+          pushUndo();
+          state.layoutType = next;
+          selectedSeatId = null;
+          state.seats = generateLayoutSeats(next, state.students.map(s => s.id));
+          Sound.click(); saveState(); renderAll();
+        });
+      });
+
+      document.getElementById('window-side-btn').addEventListener('click', () => {
+        state.windowSide = state.windowSide === 'left' ? 'right' : 'left';
+        Sound.click(); saveState(); renderAll();
+        const visualLeft = state.viewFromTeacher ? state.windowSide === 'right' : state.windowSide === 'left';
+        showToast(`🪟 창가가 화면 ${visualLeft ? '왼쪽' : '오른쪽'}으로 바뀌었어요!`);
+      });
+
+      document.getElementById('clear-locks-btn').addEventListener('click', () => {
+        pushUndo();
+        state.seats.forEach(s => { s.locked = false; });
+        Sound.click(); saveState(); renderClassroomBoard();
+        showToast('🔓 모든 고정석을 풀었어요.');
+      });
+
+      // 하단 주요 실행 버튼
+      document.getElementById('smart-assign-btn').addEventListener('click', () => runSmartPlacement(false));
+      document.getElementById('shuffle-reveal-btn').addEventListener('click', () => runSmartPlacement(true));
+      document.getElementById('empty-seats-btn').addEventListener('click', () => {
+        openConfirmModal('모든 자리를 비울까요?', '고정석이 아닌 책상의 학생이 모두 빈자리로 바뀝니다.', () => {
+          pushUndo();
+          state.seats.forEach(s => { if (!s.locked) s.studentId = null; });
+          Sound.click(); saveState(); renderAll();
+          showToast('🧹 고정석을 제외한 자리를 비웠어요.');
+        });
+      });
+
+      // 책상 자동 맞추기
+      document.getElementById('auto-add-seats-btn').addEventListener('click', autoMatchSeatsToStudents);
+
+      // 자유대형 책상 인스펙터
+      document.getElementById('desk-rot-left-btn').addEventListener('click', () => {
+        const s = getSeatById(selectedSeatId); if (!s) return;
+        pushUndo(); s.rot = (s.rot || 0) - 15; saveState(); renderClassroomBoard();
+      });
+      document.getElementById('desk-rot-reset-btn').addEventListener('click', () => {
+        const s = getSeatById(selectedSeatId); if (!s) return;
+        pushUndo(); s.rot = 0; saveState(); renderClassroomBoard();
+      });
+      document.getElementById('desk-rot-right-btn').addEventListener('click', () => {
+        const s = getSeatById(selectedSeatId); if (!s) return;
+        pushUndo(); s.rot = (s.rot || 0) + 15; saveState(); renderClassroomBoard();
+      });
+      document.getElementById('desk-delete-btn').addEventListener('click', () => {
+        if (!selectedSeatId) return;
+        pushUndo();
+        state.seats = state.seats.filter(s => s.id !== selectedSeatId);
+        selectedSeatId = null;
+        Sound.click(); saveState(); renderAll();
+      });
+
+      // 모바일 사이드바 드로어
+      const sidebar = document.getElementById('right-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      document.getElementById('mobile-sidebar-toggle').addEventListener('click', () => {
+        sidebar.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+      });
+      const closeMobileSidebar = () => {
+        sidebar.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      };
+      document.getElementById('close-mobile-sidebar-btn').addEventListener('click', closeMobileSidebar);
+      backdrop.addEventListener('click', closeMobileSidebar);
+
+      // 사이드바 탭 전환
+      document.querySelectorAll('.sidebar-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => setSidebarTab(btn.dataset.stab));
+      });
+
+      // 자연어 규칙 입력
+      const nlInp = document.getElementById('nl-rule-input');
+      const handleNlAdd = () => {
+        const res = parseNaturalLanguageRule(nlInp.value);
+        if (res.ok) nlInp.value = '';
+        else Sound.warn();
+        showToast(res.msg);
+      };
+      document.getElementById('nl-rule-add-btn').addEventListener('click', handleNlAdd);
+      nlInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleNlAdd(); } });
+      document.querySelectorAll('.nl-ex-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          nlInp.value = chip.dataset.nlEx;
+          nlInp.focus();
+        });
+      });
+
+      // 정밀 규칙 빌더
+      document.getElementById('rule-type-select').addEventListener('change', () => renderRulesSidebar());
+      document.getElementById('add-rule-btn').addEventListener('click', () => {
+        const type = document.getElementById('rule-type-select').value;
+        const a = document.getElementById('rule-stu-a').value;
+        const b = document.getElementById('rule-stu-b').value;
+        if (!a) return;
+        if (TWO_STUDENT_RULES.has(type) && a === b) {
+          Sound.warn();
+          showToast('서로 다른 두 학생을 선택해 주세요!');
+          return;
+        }
+        state.rules.push({
+          id: `rule_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          type,
+          stuA: a,
+          stuB: TWO_STUDENT_RULES.has(type) ? b : null
+        });
+        Sound.click(); saveState(); renderAll();
+        showToast('✅ 규칙을 추가했어요!');
+      });
+
+      document.querySelectorAll('.gender-opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.globalOpts.genderMode = btn.dataset.gmode;
+          Sound.click(); saveState(); renderAll();
+        });
+      });
+      document.getElementById('avoid-prev-checkbox').addEventListener('change', (e) => {
+        state.globalOpts.avoidPrev = !!e.target.checked;
+        saveState(); renderAll();
+      });
+      document.getElementById('clear-all-rules-btn').addEventListener('click', () => {
+        if (state.rules.length === 0) return;
+        openConfirmModal('규칙을 모두 지울까요?', '등록된 모든 자리 배치 규칙이 삭제됩니다.', () => {
+          state.rules = [];
+          Sound.click(); saveState(); renderAll();
+          showToast('모든 규칙을 삭제했어요.');
+        });
+      });
+
+      // 학생 추가 / 정렬 / 기본 명단
+      const addStuFn = () => {
+        const nameEl = document.getElementById('add-stu-name');
+        const name = nameEl.value.trim();
+        if (!name) return;
+        const gender = document.getElementById('add-stu-gender').value;
+        pushUndo();
+        const newStu = { id: `stu_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, name, gender };
+        state.students.push(newStu);
+        const emptySeat = state.seats.find(s => !s.disabled && !s.studentId);
+        if (emptySeat) emptySeat.studentId = newStu.id;
+        nameEl.value = '';
+        Sound.click(); saveState(); renderAll();
+      };
+      document.getElementById('add-stu-btn').addEventListener('click', addStuFn);
+      document.getElementById('add-stu-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') addStuFn(); });
+      document.getElementById('sort-students-btn').addEventListener('click', () => {
+        state.students.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+        Sound.click(); saveState(); renderAll();
+      });
+      document.getElementById('reset-demo-students-btn').addEventListener('click', () => {
+        openConfirmModal('기본 명단(24명)으로 복원할까요?', '현재 학생 명단이 예시 24명으로 교체됩니다.', () => {
+          pushUndo();
+          state.students = makeDefaultStudents();
+          state.rules = [];
+          state.seats = generateLayoutSeats(state.layoutType, state.students.map(s => s.id));
+          Sound.click(); saveState(); renderAll();
+        });
+      });
+
+      // 엑셀 명단 붙여넣기 모달
+      const bulkModal = document.getElementById('bulk-modal');
+      document.getElementById('open-bulk-modal-btn').addEventListener('click', () => {
+        document.getElementById('bulk-textarea').value = '';
+        bulkModal.classList.remove('hidden'); bulkModal.classList.add('flex');
+      });
+      document.getElementById('close-bulk-modal-btn').addEventListener('click', () => {
+        bulkModal.classList.add('hidden'); bulkModal.classList.remove('flex');
+      });
+      const parseBulk = (replace) => {
+        const lines = document.getElementById('bulk-textarea').value.split('\n').map(s => s.trim()).filter(Boolean);
+        if (lines.length === 0) { showToast('입력된 이름이 없어요.'); return; }
+        pushUndo();
+        const added = lines.map((line, i) => {
+          const parts = line.split(/[\t,\s]+/).filter(Boolean);
+          const name = parts[0].slice(0, 10);
+          const gToken = (parts[1] || '').toUpperCase();
+          const gender = (gToken === '여' || gToken === 'F' || gToken === '여자') ? 'F' : (gToken === '남' || gToken === 'M' || gToken === '남자') ? 'M' : (i % 2 === 0 ? 'M' : 'F');
+          return { id: `stu_${Date.now()}_${i}`, name, gender };
+        });
+        if (replace) {
+          state.students = added;
+          state.rules = [];
+          state.seats = generateLayoutSeats(state.layoutType, state.students.map(s => s.id));
+        } else {
+          state.students.push(...added);
+        }
+        bulkModal.classList.add('hidden'); bulkModal.classList.remove('flex');
+        Sound.done(); saveState(); renderAll();
+        showToast(`📋 ${added.length}명을 명단에 반영했어요!`);
+      };
+      document.getElementById('bulk-append-btn').addEventListener('click', () => parseBulk(false));
+      document.getElementById('bulk-replace-btn').addEventListener('click', () => parseBulk(true));
+
+      // 스냅샷 저장
+      document.getElementById('save-snapshot-btn').addEventListener('click', () => {
+        const inp = document.getElementById('snapshot-title-input');
+        const now = new Date();
+        const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const title = inp.value.trim() || `${now.getMonth() + 1}월 ${now.getDate()}일 배치표`;
+        state.snapshots.unshift({
+          id: `sn_${Date.now()}`,
+          title,
+          date: dateStr,
+          layoutType: state.layoutType,
+          rowConfig: { ...state.rowConfig },
+          groupConfig: { ...state.groupConfig },
+          seats: JSON.parse(JSON.stringify(state.seats))
+        });
+        if (state.snapshots.length > 20) state.snapshots.pop();
+        inp.value = '';
+        Sound.done(); saveState(); renderSnapshotsSidebar();
+        showToast(`💾 [${title}] 저장 완료!`);
+      });
+
+      // 전체 초기화
+      document.getElementById('factory-reset-btn').addEventListener('click', () => {
+        openConfirmModal('모든 데이터를 초기화할까요?', '저장된 명단, 규칙, 스냅샷이 모두 지워집니다.', () => {
+          try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+          resetDefaults();
+          undoStack = [];
+          saveState(); renderAll();
+          showToast('🗑️ 초기화가 완료되었어요.');
+        });
+      });
+
+      // 학급 제목 모달
+      const titleModal = document.getElementById('title-modal');
+      const titleInp = document.getElementById('title-modal-input');
+      document.getElementById('edit-class-title-btn').addEventListener('click', () => {
+        titleInp.value = state.classTitle;
+        titleModal.classList.remove('hidden'); titleModal.classList.add('flex');
+        setTimeout(() => { titleInp.focus(); titleInp.select(); }, 40);
+      });
+      document.getElementById('cancel-title-btn').addEventListener('click', () => {
+        titleModal.classList.add('hidden'); titleModal.classList.remove('flex');
+      });
+      const saveTitle = () => {
+        state.classTitle = titleInp.value.trim() || '우리 반 자리 배치 매니저';
+        titleModal.classList.add('hidden'); titleModal.classList.remove('flex');
+        saveState(); renderAll();
+      };
+      document.getElementById('save-title-btn').addEventListener('click', saveTitle);
+      titleInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveTitle(); });
+
+      // 공통 확인 모달
+      document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+      document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        const fn = pendingConfirmFn;
+        closeConfirmModal();
+        if (fn) fn();
+      });
+
+      // 보드 빈 곳 클릭 시 선택 해제
+      document.getElementById('classroom-board').addEventListener('pointerdown', (e) => {
+        if (e.target.id === 'classroom-board' || e.target.id === 'seats-layer') {
+          if (selectedSeatId) {
+            selectedSeatId = null;
+            renderClassroomBoard();
+          }
+        }
+      });
+
+      window.addEventListener('resize', fitBoardViewport);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      bindEvents();
+      setSidebarTab('rules');
+      renderAll();
+    });
+  </script>
+</body>
+</html>
